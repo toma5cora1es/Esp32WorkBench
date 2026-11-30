@@ -1,8 +1,12 @@
 #include <stdio.h>
 #include <wb_serial_reg.h>
 #include <wb_espnow_link.h>
-#include "board_pins.h"
+#include "agv_pins.h"
 #include "esp_timer.h"
+
+#ifndef AGV_HOST_WATCHDOG_MS
+#define AGV_HOST_WATCHDOG_MS 120
+#endif
 
 static volatile uint32_t* const REG_CMD        = (volatile uint32_t*)0x50001800;
 static volatile uint32_t* const REG_TELEM      = (volatile uint32_t*)0x50001804;
@@ -15,6 +19,7 @@ static volatile uint32_t gLastRxMs = 0;
 static uint32_t gTxSeq = 0;
 static uint32_t gLastCmdSent = 0;
 static uint32_t gLastSendMs = 0;
+static uint32_t gLastHostWrSeen = 0;
 static char gNodeTag[48];
 
 static void on_slave_reply(const WbEspNowPkt& pkt, const uint8_t* srcMac) {
@@ -26,13 +31,13 @@ static void on_slave_reply(const WbEspNowPkt& pkt, const uint8_t* srcMac) {
     }
     if (pkt.echoTxUs > 0 && nowUs >= pkt.echoTxUs) {
         *REG_LINK_RTT = (uint32_t)(nowUs - pkt.echoTxUs);
+        gLastRxMs = millis();
     }
-    gLastRxMs = millis();
     portEXIT_CRITICAL(&gBridgeMux);
 }
 
 void setup() {
-    *REG_CMD = 0x10000000;
+    *REG_CMD = 0x11000000UL; // FSM_IDLE_SAFE (1)
     for (int i = 0; i < 4; i++) REG_TELEM[i] = 0;
     *REG_LINK_RTT = 0;
     *REG_LINK_AGE = 9999;
@@ -49,9 +54,15 @@ void loop() {
     wb_serial_reg_poll();
 
     uint32_t nowMs = millis();
+    uint32_t hostWr = wb_serial_reg_last_write_ms();
+    bool hostFresh = (hostWr > 0) && ((nowMs - hostWr) <= AGV_HOST_WATCHDOG_MS);
     uint32_t cmd = *REG_CMD;
 
-    if (cmd != gLastCmdSent || (nowMs - gLastSendMs >= 30)) {
+    // Only forward ESP-NOW heartbeats while MATLAB host is actively writing;
+    // if MATLAB freezes (> AGV_HOST_WATCHDOG_MS), stop forwarding so AGV Slave
+    // deterministically trips WATCHDOG_FAULT (5) within <= 400 ms total.
+    if (hostFresh && (hostWr != gLastHostWrSeen || cmd != gLastCmdSent || (nowMs - gLastSendMs >= 30))) {
+        gLastHostWrSeen = hostWr;
         gLastCmdSent = cmd;
         gLastSendMs = nowMs;
 

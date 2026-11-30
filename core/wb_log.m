@@ -1,116 +1,58 @@
 function out = wb_log(action, varargin)
-%WB_LOG Unified 3-level plain-text workbench logger (all levels enabled by default).
+%WB_LOG Plain-text 3-level logger ('normal' | 'warn' | 'error') with 1000-line history.
 
-    persistent state
-    if isempty(state)
-        state = struct( ...
-            'Enabled', struct('normal', true, 'warn', true, 'error', true), ...
-            'History', strings(0, 1));
+    persistent st
+    if isempty(st)
+        st = struct('Enabled', struct('normal', true, 'warn', true, 'error', true), 'History', strings(0, 1));
     end
 
     act = lower(strtrim(char(action)));
-
-    if strcmp(act, 'set_level')
-        state.Enabled = parse_enabled_levels(varargin{:});
-        out = enabled_list(state.Enabled);
-        return;
+    switch act
+        case 'set_level'
+            st.Enabled = parse_levels(varargin{:});
+            out = enabled_names(st.Enabled);
+            return;
+        case 'get_level'
+            out = enabled_names(st.Enabled);
+            return;
+        case 'history'
+            fprintf(1, '\n=== LOG HISTORY (%d) ===\n', numel(st.History));
+            for k = 1:numel(st.History), fprintf(1, '  %s\n', st.History(k)); end
+            out = st.History;
+            return;
     end
 
-    if strcmp(act, 'get_level')
-        out = enabled_list(state.Enabled);
-        return;
+    if ~isfield(st.Enabled, act)
+        error('WB:InvalidLogLevel', 'Log level must be normal, warn, or error (got "%s").', act);
     end
-
-    if strcmp(act, 'history')
-        fprintf(1, '\n=== LOG HISTORY (%d entries) ===\n', numel(state.History));
-        for k = 1:numel(state.History)
-            fprintf(1, '  %s\n', state.History(k));
-        end
-        fprintf(1, '================================\n\n');
-        out = state.History;
-        return;
-    end
-
-    if ~ismember(act, {'normal', 'warn', 'error'})
-        error('WB:InvalidLogLevel', 'Log call level must be normal, warn, or error (got "%s").', act);
-    end
-
-    modTag = char(varargin{1});
-    stageTag = char(varargin{2});
-    msg = char(varargin{3});
 
     ts = char(datetime('now', 'Format', 'HH:mm:ss.SSS'));
-    line = sprintf('[%s] [%-6s] [%-8s] %-14s | %s', ts, upper(act), upper(modTag), stageTag, msg);
+    line = sprintf('[%s] [%-6s] [%-8s] %-14s | %s', ts, upper(act), upper(char(varargin{1})), char(varargin{2}), char(varargin{3}));
+    st.History(end + 1) = string(line);
+    if numel(st.History) > 1000, st.History = st.History(end - 999:end); end
 
-    state.History(end + 1) = string(line);
-    if numel(state.History) > 300
-        state.History = state.History(end - 299:end);
-    end
-
-    if ~state.Enabled.(act)
-        out = false;
-        return;
-    end
-
-    if strcmp(act, 'error')
-        fprintf(2, '  %s\n', line);
-    else
-        fprintf(1, '  %s\n', line);
-    end
-
+    if ~st.Enabled.(act), out = false; return; end
+    if strcmp(act, 'error'), fprintf(2, '  %s\n', line); else, fprintf(1, '  %s\n', line); end
     out = true;
 end
 
-function en = parse_enabled_levels(varargin)
-    tokens = strings(0, 1);
-    for k = 1:numel(varargin)
-        arg = varargin{k};
-        if iscell(arg)
-            for c = 1:numel(arg)
-                tokens = [tokens; split_tokens(arg{c})]; %#ok<AGROW>
-            end
-        else
-            arr = string(arg);
-            for c = 1:numel(arr)
-                tokens = [tokens; split_tokens(arr(c))]; %#ok<AGROW>
-            end
-        end
-    end
-
-    tokens = lower(strtrim(tokens));
-    tokens(strlength(tokens) == 0) = [];
-
-    if isempty(tokens)
-        error('WB:InvalidLogLevel', 'Specify all, off, or any combination of normal, warn, error.');
-    end
-
-    if numel(tokens) == 1 && strcmp(tokens(1), 'all')
+function en = parse_levels(varargin)
+    toks = lower(strtrim(regexp(strjoin(string(varargin), ' '), '[\s,;]+', 'split')));
+    toks(strlength(toks) == 0) = [];
+    if isempty(toks), error('WB:InvalidLogLevel', 'Specify all, off, normal, warn, or error.'); end
+    if isscalar(toks) && toks == "all"
         en = struct('normal', true, 'warn', true, 'error', true);
-        return;
-    end
-
-    if numel(tokens) == 1 && any(strcmp(tokens(1), {'off', 'none'}))
+    elseif isscalar(toks) && any(toks == ["off", "none"])
         en = struct('normal', false, 'warn', false, 'error', false);
-        return;
-    end
-
-    en = struct('normal', false, 'warn', false, 'error', false);
-    for k = 1:numel(tokens)
-        t = char(tokens(k));
-        if ~ismember(t, {'normal', 'warn', 'error'})
-            error('WB:InvalidLogLevel', 'Invalid log level "%s". Use all, off, normal, warn, or error.', t);
+    else
+        en = struct('normal', ismember("normal", toks), 'warn', ismember("warn", toks), 'error', ismember("error", toks));
+        if any(~ismember(toks, ["normal", "warn", "error"]))
+            error('WB:InvalidLogLevel', 'Unknown log level in: %s', strjoin(toks, ', '));
         end
-        en.(t) = true;
     end
 end
 
-function toks = split_tokens(val)
-    parts = regexp(char(val), '[\s,;]+', 'split');
-    toks = string(parts(:));
-end
-
-function list = enabled_list(en)
+function list = enabled_names(en)
     names = ["normal", "warn", "error"];
-    keep = [en.normal, en.warn, en.error];
-    list = names(keep);
+    list = names([en.normal, en.warn, en.error]);
 end

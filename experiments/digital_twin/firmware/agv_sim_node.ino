@@ -1,5 +1,5 @@
 #include <wb_serial_reg.h>
-#include "board_pins.h"
+#include "twin_pins.h"
 #include "driver/gpio.h"
 #include "esp_timer.h"
 

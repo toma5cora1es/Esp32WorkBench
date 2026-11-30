@@ -1,6 +1,6 @@
 #include <math.h>
 #include <wb_serial_reg.h>
-#include "board_pins.h"
+#include "twin_pins.h"
 #include "driver/gpio.h"
 #include "esp_timer.h"
 
@@ -173,9 +173,10 @@ void loop() {
 
         float dC = 0.5f * (dL + dR);
         float dTh = (dR - dL) / (AGV_WHEEL_BASE_MM / 1000.0f);
+        float thMid = gTheta + 0.5f * dTh;
+        gPosX += dC * cosf(thMid);
+        gPosY += dC * sinf(thMid);
         gTheta = atan2f(sinf(gTheta + dTh), cosf(gTheta + dTh));
-        gPosX += dC * cosf(gTheta);
-        gPosY += dC * sinf(gTheta);
         gVelMms = (dt > 0.001f) ? (int16_t)((dC / dt) * 1000.0f) : 0;
 
         uint8_t mask = (lL << 2) | (lM << 1) | lR | (t1 << 3) | (t2 << 4);

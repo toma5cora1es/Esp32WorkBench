@@ -6,9 +6,15 @@
 static char _wb_rx_buf[128];
 static size_t _wb_rx_len = 0;
 static const char* _wb_node_tag = "WB_SERIAL_REG";
+static volatile uint32_t _wb_last_write_ms = 0;
+
+inline uint32_t wb_serial_reg_last_write_ms() {
+    return _wb_last_write_ms;
+}
 
 inline void wb_serial_reg_begin(const char* nodeTag = "WB_SERIAL_REG", uint32_t baud = 115200) {
     _wb_node_tag = nodeTag;
+    _wb_last_write_ms = 0;
     esp_log_level_set("*", ESP_LOG_NONE);
     if (baud > 0) {
         Serial.begin(baud);
@@ -44,6 +50,7 @@ inline void _wb_exec_cmd(char* line) {
         uint32_t addr = (uint32_t)strtoul(line + 2, &endPtr, 16);
         uint32_t val = (uint32_t)strtoul(endPtr, nullptr, 16);
         *(volatile uint32_t*)addr = val;
+        _wb_last_write_ms = millis();
         uint32_t rb = *(volatile uint32_t*)addr;
         Serial.printf("%08X\n", (unsigned int)rb);
         return;
