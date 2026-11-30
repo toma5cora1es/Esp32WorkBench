@@ -1,4 +1,7 @@
 *.asv
 *.bak
+*.ps1
+*.pptx
+decks/
 build/
 experiments/*/logs/
