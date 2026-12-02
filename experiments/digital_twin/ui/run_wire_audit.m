@@ -30,7 +30,7 @@ function checks = run_wire_audit(dutPort, simPort)
             'Motor R PWM (D12)',  abs(pwmR - 60) <= 5 && freqR > 1500, sprintf('%d%% @ %d Hz', pwmR, freqR);
             'LEDs (FL/FR/RR/RL)', leds == 15,                          sprintf('Mask=0x%X', leds);
             'Line L/M/R',         lineM == 5,                          sprintf('Read=%s', dec2bin(lineM, 3));
-            'Sonar (D27/D26)',    trig > 0 && abs(usMm - 350) <= 35,   sprintf('Trig=%d Meas=%d mm', trig, usMm)
+            'Sonar (D26/D27)',    trig > 0 && abs(usMm - 350) <= 35,   sprintf('Trig=%d Meas=%d mm', trig, usMm)
         };
 
         for k = 1:size(checks, 1)

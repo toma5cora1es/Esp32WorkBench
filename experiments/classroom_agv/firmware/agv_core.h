@@ -44,8 +44,11 @@ static void IRAM_ATTR _isr_echo() {
     if (lvl == 1) {
         _echoRiseUs = now;
     } else if (_echoRiseUs > 0) {
-        _echoDurUs = (uint32_t)(now - _echoRiseUs);
+        uint32_t dur = (uint32_t)(now - _echoRiseUs);
         _echoRiseUs = 0;
+        portENTER_CRITICAL_ISR(&_agvMux);
+        _echoDurUs = dur;
+        portEXIT_CRITICAL_ISR(&_agvMux);
     }
 }
 
@@ -98,7 +101,7 @@ static inline void agv_hw_init() {
     pinMode(AGV_PIN_LED_FL, OUTPUT); pinMode(AGV_PIN_LED_FR, OUTPUT);
     pinMode(AGV_PIN_LED_RR, OUTPUT); pinMode(AGV_PIN_LED_RL, OUTPUT);
     pinMode(AGV_PIN_US_TRIG, OUTPUT); digitalWrite(AGV_PIN_US_TRIG, LOW);
-    pinMode(AGV_PIN_US_ECHO, INPUT);
+    pinMode(AGV_PIN_US_ECHO, INPUT_PULLDOWN);
     pinMode(AGV_PIN_LINE_L, INPUT); pinMode(AGV_PIN_LINE_R, INPUT);
 #if defined(AGV_BUZZER_EN) && (AGV_BUZZER_EN == 1)
     ledcAttach(AGV_PIN_BUZZER, AGV_PWM_FREQ_HZ, AGV_PWM_RES_BITS);
@@ -136,8 +139,10 @@ static inline bool agv_hw_step(uint32_t nowMs, bool linkSeen, uint32_t linkAgeMs
         _usHist[_usIdx] = rawMm;
         _usIdx = (_usIdx + 1) % 3;
 
+        digitalWrite(AGV_PIN_US_TRIG, LOW);
+        delayMicroseconds(2);
         digitalWrite(AGV_PIN_US_TRIG, HIGH);
-        delayMicroseconds(10);
+        delayMicroseconds(12);
         digitalWrite(AGV_PIN_US_TRIG, LOW);
     }
 

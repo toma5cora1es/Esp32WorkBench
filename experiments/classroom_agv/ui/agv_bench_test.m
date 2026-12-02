@@ -1,5 +1,5 @@
 function out = agv_bench_test(testName, endpoint)
-%AGV_BENCH_TEST Assert-backed hardware tests: 'all'|'link'|'leds_buzzer'|'watchdog'|'motors'|'straight'|'ultrasonic'|'deadband'.
+%AGV_BENCH_TEST Assert-backed hardware tests: 'all'|'link'|'leds_buzzer'|'watchdog'|'ultrasonic'|'sonar_live'|'motors'|'straight'|'deadband'.
 
     addpath(fileparts(mfilename('fullpath')));
     bus = agv_bus('open', endpoint);
@@ -30,12 +30,19 @@ function r = run_one(name, bus)
         case 'link'
             n = 100; loopMs = zeros(1, n); airMs = zeros(1, n); ageMs = zeros(1, n);
             wb_log('set_level', 'warn', 'error');
+            % Warm up link after serial DTR/RTS reset so boot-default age=9999 clears first
+            for wIdx = 1:6
+                bus.write(R.cmd, agv_bus('pack', mod(wIdx, 2) + 1, 1, 0, 0, 0));
+                pause(0.05);
+                fw = bus.dump(R.telem, R.frameWords);
+                if double(fw(6)) < 400, break; end
+            end
             for k = 1:n
                 t0 = tic;
                 bus.write(R.cmd, agv_bus('pack', mod(k, 2) + 1, 1, 0, 0, 0));
-                bus.dump(R.telem, R.telemWords);
-                airMs(k)  = double(bus.read(R.rttUs)) / 1000.0;
-                ageMs(k)  = double(bus.read(R.ageMs));
+                fw        = bus.dump(R.telem, R.frameWords);
+                airMs(k)  = double(fw(5)) / 1000.0;
+                ageMs(k)  = double(fw(6));
                 loopMs(k) = toc(t0) * 1000.0;
             end
             wb_log('set_level', 'all');
@@ -78,11 +85,11 @@ function r = run_one(name, bus)
             r = struct('armedFsm', dArmed.fsm, 'faultFsm', dFault.fsm, 'clearedFsm', dClear.fsm);
 
         case 'motors'
-            wb_log('warn', 'TEST', 'WHEELS_UP', 'Lift AGV wheels OFF the floor!');
+            wb_log('warn', 'TEST', 'WHEELS_UP', 'Lift AGV wheels OFF the floor and keep path clear > 60 cm ahead!');
             wb_log('set_level', 'warn', 'error');
             bus.write(R.cmd, agv_bus('pack', 15, 1, 0, 0, 0)); pause(0.06);
             seq = {'L_FWD', 45, 0; 'L_REV', -45, 0; 'R_FWD', 0, 45; 'R_REV', 0, -45};
-            r = struct('step', {}, 'dEncL', {}, 'dEncR', {});
+            r = struct('step', {}, 'dEncL', {}, 'dEncR', {}, 'fsm', {}, 'us_mm', {});
             for s = 1:size(seq, 1)
                 d0 = agv_bus('decode', bus.dump(R.telem, R.telemWords));
                 t0 = tic;
@@ -92,16 +99,20 @@ function r = run_one(name, bus)
                 end
                 d1 = agv_bus('decode', bus.dump(R.telem, R.telemWords));
                 bus.write(R.cmd, agv_bus('pack', 1, 1, 0, 0, 0)); pause(0.25);
-                r(s) = struct('step', seq{s, 1}, 'dEncL', d1.encL - d0.encL, 'dEncR', d1.encR - d0.encR);
+                r(s) = struct('step', seq{s, 1}, 'dEncL', d1.encL - d0.encL, 'dEncR', d1.encR - d0.encR, ...
+                    'fsm', d1.fsm, 'us_mm', d1.us_mm);
                 wb_log('set_level', 'all');
-                wb_log('normal', 'TEST', seq{s, 1}, sprintf('dEncL=%d | dEncR=%d', r(s).dEncL, r(s).dEncR));
+                wb_log('normal', 'TEST', seq{s, 1}, sprintf('dEncL=%d | dEncR=%d | FSM=%d | US=%d mm', ...
+                    r(s).dEncL, r(s).dEncR, r(s).fsm, r(s).us_mm));
                 wb_log('set_level', 'warn', 'error');
             end
             wb_log('set_level', 'all');
+            assert(r(1).fsm ~= 4 && r(3).fsm ~= 4, 'AGV:BlockedByObstacle', ...
+                'Forward motor test blocked by OBSTACLE_STOP (US=%d mm < 500 mm)! Move object to 65-120 cm ahead and retry.', min(r(1).us_mm, r(3).us_mm));
             assert(r(1).dEncL > 5 && abs(r(1).dEncR) <= 2, 'AGV:MotorLFail', ...
-                'L_FWD expected dEncL>5 & dEncR=0 (got %d/%d). Check battery ON (~9V) and firmware/agv_pins.h.', r(1).dEncL, r(1).dEncR);
+                'L_FWD expected dEncL>5 & dEncR=0 (got %d/%d, FSM=%d). Lift wheels, check 18650 ON (~9V) & agv_pins.h.', r(1).dEncL, r(1).dEncR, r(1).fsm);
             assert(r(3).dEncR > 5 && abs(r(3).dEncL) <= 2, 'AGV:MotorRFail', ...
-                'R_FWD expected dEncR>5 & dEncL=0 (got %d/%d). Check battery ON (~9V) and firmware/agv_pins.h.', r(3).dEncL, r(3).dEncR);
+                'R_FWD expected dEncR>5 & dEncL=0 (got %d/%d, FSM=%d). Lift wheels, check 18650 ON (~9V) & agv_pins.h.', r(3).dEncL, r(3).dEncR, r(3).fsm);
 
         case 'straight'
             wb_log('set_level', 'warn', 'error');
@@ -116,9 +127,11 @@ function r = run_one(name, bus)
             bus.write(R.cmd, agv_bus('pack', 1, 1, 0, 0, 0));
             wb_log('set_level', 'all');
             dL = d1.encL - d0.encL; dR = d1.encR - d0.encR;
-            wb_log('normal', 'TEST', 'STRAIGHT', sprintf('dEncL=%d | dEncR=%d | L/R=%.2f | dTheta=%.1f deg', ...
-                dL, dR, dL / max(1, dR), rad2deg(d1.theta_rad)));
-            assert(dL > 10 && dR > 10, 'AGV:StraightStall', 'Wheel stalled (%d/%d). Turn 18650 battery switch ON!', dL, dR);
+            wb_log('normal', 'TEST', 'STRAIGHT', sprintf('dEncL=%d | dEncR=%d | L/R=%.2f | dTheta=%.1f deg | FSM=%d | US=%d mm', ...
+                dL, dR, dL / max(1, dR), rad2deg(d1.theta_rad), d1.fsm, d1.us_mm));
+            assert(d1.fsm ~= 4, 'AGV:BlockedByObstacle', ...
+                'Straight test blocked by OBSTACLE_STOP (US=%d mm < 500 mm)! Move object > 60 cm ahead.', d1.us_mm);
+            assert(dL > 10 && dR > 10, 'AGV:StraightStall', 'Wheel stalled (%d/%d). Lift wheels & turn 18650 switch ON!', dL, dR);
             r = struct('dEncL', dL, 'dEncR', dR, 'ratioLR', dL / max(1, dR));
 
         case 'ultrasonic'
@@ -131,10 +144,28 @@ function r = run_one(name, bus)
                 pause(0.06);
             end
             wb_log('set_level', 'all');
-            wb_log('normal', 'TEST', 'SONAR', sprintf('Mean=%.1f mm | Std=%.1f mm | Min=%d mm', mean(us), std(us), min(us)));
+            nValid = sum(us < 3000);
+            wb_log('normal', 'TEST', 'SONAR', sprintf('Valid=%d/%d | Mean=%.1f mm | Std=%.1f mm | Min=%d mm | Max=%d mm', ...
+                nValid, n, mean(us), std(us), min(us), max(us)));
             assert(any(us < 3000), 'AGV:SonarDead', ...
-                'HC-SR04 stuck at 3000 mm! Check Sensorboard 40-pin seat, JP1=1-2 (ECHO D26), JP2=1-2 (TRIG D27), 3.3V LED, target <2m.');
-            r = struct('us_mm', us, 'meanMm', mean(us), 'stdMm', std(us));
+                'HC-SR04 stuck at 3000 mm! Place a flat target 60-120 cm straight ahead (3.3V HC-SR04 range) and check Sens JP1/JP2=1-2.');
+            r = struct('us_mm', us, 'meanMm', mean(us), 'stdMm', std(us), 'validCount', nValid);
+
+        case 'sonar_live'
+            wb_log('normal', 'TEST', 'SONAR_LIVE', 'Sweep a flat hand/notebook from 10 cm to 150 cm over 8 seconds...');
+            wb_log('set_level', 'warn', 'error');
+            n = 40; us = zeros(1, n);
+            for k = 1:n
+                bus.write(R.cmd, agv_bus('pack', mod(k, 2) + 1, 1, 0, 0, 0));
+                d = agv_bus('decode', bus.dump(R.telem, R.telemWords));
+                us(k) = d.us_mm;
+                wb_log('set_level', 'all');
+                wb_log('normal', 'SONAR', sprintf('T+%04.1fs', k * 0.2), sprintf('US = %4d mm (%.1f cm) | FSM=%d', d.us_mm, d.us_mm / 10.0, d.fsm));
+                wb_log('set_level', 'warn', 'error');
+                pause(0.20);
+            end
+            wb_log('set_level', 'all');
+            r = struct('us_mm', us, 'minMm', min(us), 'maxValidMm', max([0, us(us < 3000)]));
 
         case 'deadband'
             pwms = 10:10:100; dL = zeros(size(pwms)); dR = zeros(size(pwms));

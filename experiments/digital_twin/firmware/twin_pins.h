@@ -7,8 +7,8 @@
 #define AGV_PIN_MOT_R_B   13
 #define AGV_PIN_ENC_L     19
 #define AGV_PIN_ENC_R     18
-#define AGV_PIN_US_TRIG   27
-#define AGV_PIN_US_ECHO   26
+#define AGV_PIN_US_TRIG   26
+#define AGV_PIN_US_ECHO   27
 #define AGV_PIN_LINE_L    34
 #define AGV_PIN_LINE_M    32
 #define AGV_PIN_LINE_R    35
@@ -32,8 +32,8 @@
 #define SIM_BTN_T2_OUT    15
 #define SIM_ENC_L_OUT     19
 #define SIM_ENC_R_OUT     18
-#define SIM_US_TRIG_IN    27
-#define SIM_US_ECHO_OUT   26
+#define SIM_US_TRIG_IN    26
+#define SIM_US_ECHO_OUT   27
 #define SIM_MOT_LA_IN     4
 #define SIM_MOT_LB_IN     2
 #define SIM_MOT_RA_IN     12

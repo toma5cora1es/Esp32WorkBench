@@ -2,6 +2,7 @@
 #include <wb_serial_reg.h>
 #include <wb_espnow_link.h>
 #include "agv_pins.h"
+#include "esp_mac.h"
 #include "esp_timer.h"
 
 #ifndef AGV_HOST_WATCHDOG_MS
@@ -46,7 +47,10 @@ void setup() {
     const uint8_t peerMac[6] = AGV_PEER_MAC;
     wb_espnow_begin(AGV_ESPNOW_CH, peerMac, on_slave_reply);
 
-    snprintf(gNodeTag, sizeof(gNodeTag), "AGV_MASTER_%s", WiFi.macAddress().c_str());
+    uint8_t mac[6] = {};
+    esp_read_mac(mac, ESP_MAC_WIFI_STA);
+    snprintf(gNodeTag, sizeof(gNodeTag), "AGV_MASTER_%02X:%02X:%02X:%02X:%02X:%02X",
+        mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
     wb_serial_reg_begin(gNodeTag, AGV_SERIAL_BAUD);
 }
 

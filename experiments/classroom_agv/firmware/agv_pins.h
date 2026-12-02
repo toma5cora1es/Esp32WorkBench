@@ -19,9 +19,10 @@
 #define AGV_PIN_ENC_L         19
 #define AGV_PIN_ENC_R         18
 
-// Sensorboard HC-SR04 (Sens JP2 1-2 = TRIG D27, Sens JP1 1-2 = ECHO D26)
-#define AGV_PIN_US_TRIG       27
-#define AGV_PIN_US_ECHO       26
+// Sensorboard Rev 1.0 HC-SR04 (Schematic p.8 & MATLAB ultrasonic('D26','D27'):
+//   Sens JP2 1-2 = TRIG D26, Sens JP1 1-2 = ECHO D27)
+#define AGV_PIN_US_TRIG       26
+#define AGV_PIN_US_ECHO       27
 
 // Floor sensors & Pushbuttons (Main JP5 1-2 = T2 E-Stop D15)
 #define AGV_PIN_LINE_L        34

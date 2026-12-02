@@ -113,9 +113,10 @@ function summaryOut = agv_mapper(endpoint)
 
             t0 = tic;
             bus.write(R.cmd, w0);
-            d = agv_bus('decode', bus.dump(R.telem, R.telemWords));
-            rttUs = double(bus.read(R.rttUs));
-            ageMs = double(bus.read(R.ageMs));
+            fw = bus.dump(R.telem, R.frameWords);
+            d = agv_bus('decode', fw(1:4));
+            rttUs = double(fw(5));
+            ageMs = double(fw(6));
             loopMs = toc(t0) * 1000.0;
 
             dt = max(toc(st.PrevTickT), 0.02); st.PrevTickT = tic;

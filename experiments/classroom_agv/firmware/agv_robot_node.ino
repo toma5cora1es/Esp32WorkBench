@@ -2,6 +2,7 @@
 #include <wb_serial_reg.h>
 #include <wb_espnow_link.h>
 #include "agv_core.h"
+#include "esp_mac.h"
 
 static volatile uint32_t gLastCmdMs = 0;
 static volatile bool     gLinkSeen = false, gReplyPending = false;
@@ -25,7 +26,10 @@ void setup() {
     agv_hw_init();
     const uint8_t peerMac[6] = AGV_PEER_MAC;
     wb_espnow_begin(AGV_ESPNOW_CH, peerMac, on_master_cmd);
-    snprintf(gNodeTag, sizeof(gNodeTag), "AGV_SLAVE_%s", WiFi.macAddress().c_str());
+    uint8_t mac[6] = {};
+    esp_read_mac(mac, ESP_MAC_WIFI_STA);
+    snprintf(gNodeTag, sizeof(gNodeTag), "AGV_SLAVE_%02X:%02X:%02X:%02X:%02X:%02X",
+        mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
     wb_serial_reg_begin(gNodeTag, AGV_SERIAL_BAUD);
 }
 
