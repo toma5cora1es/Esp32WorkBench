@@ -1,3 +1,4 @@
+// Single-board tethered USB alternative to master_bridge + robot_node (no ESP-NOW link needed).
 #include <serial_register.h>
 #include "vehicle_core.h"
 
@@ -10,6 +11,7 @@ void loop() {
     serial_register_poll();
     uint32_t nowMs = millis();
     uint32_t lastWr = serial_register_last_write_ms();
+    // 9999 ms sentinel indicates no host command has arrived yet.
     uint32_t ageMs = (lastWr == 0) ? 9999UL : (nowMs - lastWr);
     *VEHICLE_REG_AGE = ageMs;
     uint8_t st = STATE_IDLE_SAFE;

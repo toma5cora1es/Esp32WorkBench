@@ -1,3 +1,4 @@
+// On-board Green-AGV robot node: executes commands arriving via ESP-NOW or direct USB serial.
 #include <stdio.h>
 #include <serial_register.h>
 #include <esp_now_link.h>
@@ -19,7 +20,17 @@ static void on_master_cmd(const EspNowPacket& packet, const uint8_t* sourceMac) 
     gLinkSeen = true;
     gPendingEchoUs = packet.echoTransmitUs;
     gPendingSeq = packet.sequenceNumber;
+    // Defer ESP-NOW reply to loop() instead of transmitting inside the Wi-Fi RX callback.
     gReplyPending = true;
+}
+
+static void send_telemetry_reply(int64_t echoUs) {
+    EspNowPacket rep = {};
+    rep.sequenceNumber = gPendingSeq;
+    rep.commandWord = *VEHICLE_REG_COMMAND;
+    for (int i = 0; i < 4; i++) rep.telemetryWords[i] = VEHICLE_REG_TELEMETRY[i];
+    rep.echoTransmitUs = echoUs;
+    esp_now_link_send(rep);
 }
 
 void setup() {
@@ -35,7 +46,9 @@ void setup() {
 
 void loop() {
     serial_register_poll();
+
     uint32_t nowMs = millis();
+    // Accept direct USB writes too so robot_node can run standalone on a tether.
     uint32_t serialWr = serial_register_last_write_ms();
     if (serialWr != gLastSerialWr) {
         gLastSerialWr = serialWr;
@@ -46,24 +59,16 @@ void loop() {
     uint32_t ageMs = gLinkSeen ? (nowMs - gLastCmdMs) : 9999UL;
     uint8_t st = gPrevState;
     if (vehicle_hardware_step(nowMs, gLinkSeen, ageMs, st)) {
+        // Beacon WATCHDOG_FAULT every 150 ms with echoUs=0 so the bridge sees the fault without corrupting RTT.
         if (st == STATE_WATCHDOG_FAULT && (gPrevState != STATE_WATCHDOG_FAULT || (nowMs - gLastBeaconMs >= 150UL))) {
             gLastBeaconMs = nowMs;
-            EspNowPacket rep = {};
-            rep.sequenceNumber = gPendingSeq;
-            rep.commandWord = *VEHICLE_REG_COMMAND;
-            for (int i = 0; i < 4; i++) rep.telemetryWords[i] = VEHICLE_REG_TELEMETRY[i];
-            esp_now_link_send(rep);
+            send_telemetry_reply(0);
         }
         gPrevState = st;
     }
 
     if (gReplyPending) {
         gReplyPending = false;
-        EspNowPacket rep = {};
-        rep.sequenceNumber = gPendingSeq;
-        rep.commandWord = *VEHICLE_REG_COMMAND;
-        for (int i = 0; i < 4; i++) rep.telemetryWords[i] = VEHICLE_REG_TELEMETRY[i];
-        rep.echoTransmitUs = gPendingEchoUs;
-        esp_now_link_send(rep);
+        send_telemetry_reply(gPendingEchoUs);
     }
 }

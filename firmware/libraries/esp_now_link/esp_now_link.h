@@ -1,9 +1,11 @@
 #pragma once
+// Thin ESP-NOW peer wrapper using Arduino-ESP32 Core 3.x (ESP-IDF 5.x) callback signatures.
 #include <WiFi.h>
 #include <esp_now.h>
 #include <esp_wifi.h>
 #include <string.h>
 
+// Packed wire frame (32 bytes exact) so sender and receiver share an identical layout.
 struct __attribute__((packed)) EspNowPacket {
     uint32_t sequenceNumber;
     uint32_t commandWord;
@@ -26,6 +28,7 @@ inline uint32_t esp_now_tx_failure_count() {
     return _esp_now_tx_fail;
 }
 
+// Core 3.x passes wifi_tx_info_t* rather than the legacy uint8_t* MAC pointer.
 inline void _esp_now_on_sent(const wifi_tx_info_t* txInfo, esp_now_send_status_t status) {
     (void)txInfo;
     if (status == ESP_NOW_SEND_SUCCESS) {
@@ -35,6 +38,7 @@ inline void _esp_now_on_sent(const wifi_tx_info_t* txInfo, esp_now_send_status_t
     }
 }
 
+// Core 3.x delivers esp_now_recv_info_t*; memcpy avoids unaligned access on the raw Wi-Fi buffer.
 inline void _esp_now_on_receive(const esp_now_recv_info_t* rxInfo, const uint8_t* data, int length) {
     if (length != (int)sizeof(EspNowPacket) || _esp_now_user_rx == nullptr) {
         return;
@@ -48,6 +52,7 @@ inline bool esp_now_link_begin(uint8_t channel, const uint8_t peerMac[6], EspNow
     memcpy(_esp_now_peer_mac, peerMac, 6);
     _esp_now_user_rx = rxCallback;
 
+    // ESP-NOW requires STA radio active without associating to an external AP.
     WiFi.mode(WIFI_STA);
     WiFi.disconnect();
     esp_wifi_set_channel(channel, WIFI_SECOND_CHAN_NONE);

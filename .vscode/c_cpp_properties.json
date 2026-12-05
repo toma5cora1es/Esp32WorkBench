@@ -1,0 +1,45 @@
+{
+    "configurations": [
+        {
+            "name": "Win32",
+            "includePath": [
+                "${workspaceFolder}/firmware/libraries/**",
+                "${workspaceFolder}/experiments/classroom_vehicle/firmware",
+                "${workspaceFolder}/experiments/digital_twin/firmware",
+                "${env:LOCALAPPDATA}/Arduino15/packages/esp32/hardware/esp32/**",
+                "${env:LOCALAPPDATA}/Arduino15/packages/esp32/tools/esp32-libs/**",
+                "${env:LOCALAPPDATA}/Arduino15/packages/esp32/tools/esp-x32/**"
+            ],
+            "defines": [
+                "ARDUINO=10812",
+                "ESP32",
+                "ARDUINO_ARCH_ESP32"
+            ],
+            "compilerPath": "",
+            "cStandard": "gnu11",
+            "cppStandard": "gnu++17",
+            "intelliSenseMode": "windows-gcc-x64"
+        },
+        {
+            "name": "Linux",
+            "includePath": [
+                "${workspaceFolder}/firmware/libraries/**",
+                "${workspaceFolder}/experiments/classroom_vehicle/firmware",
+                "${workspaceFolder}/experiments/digital_twin/firmware",
+                "${env:HOME}/.arduino15/packages/esp32/hardware/esp32/**",
+                "${env:HOME}/.arduino15/packages/esp32/tools/esp32-libs/**",
+                "${env:HOME}/.arduino15/packages/esp32/tools/esp-x32/**"
+            ],
+            "defines": [
+                "ARDUINO=10812",
+                "ESP32",
+                "ARDUINO_ARCH_ESP32"
+            ],
+            "compilerPath": "",
+            "cStandard": "gnu11",
+            "cppStandard": "gnu++17",
+            "intelliSenseMode": "linux-gcc-x64"
+        }
+    ],
+    "version": 4
+}

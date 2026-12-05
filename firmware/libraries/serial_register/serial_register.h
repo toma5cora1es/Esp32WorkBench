@@ -1,4 +1,6 @@
 #pragma once
+// 32-bit ASCII UART register server (STATUS, R <HEX>, W <HEX> <HEX>, D <HEX> <N>)
+// plus shared 8-word RTC slow-memory mailbox at 0x50001800..0x5000181C.
 #include <Arduino.h>
 #include <stdint.h>
 #include "esp_log.h"
@@ -11,10 +13,21 @@ static size_t _serial_rx_length = 0;
 static const char* _serial_node_tag = "SERIAL_REGISTER";
 static volatile uint32_t _serial_last_write_ms = 0;
 
+// volatile prevents the compiler from caching memory-mapped peripheral or mailbox reads.
+static inline uint32_t _serial_reg_read32(uint32_t address) {
+    return *(volatile uint32_t*)(uintptr_t)address;
+}
+
+static inline void _serial_reg_write32(uint32_t address, uint32_t value) {
+    *(volatile uint32_t*)(uintptr_t)address = value;
+}
+
+// Mask with 0x07 so out-of-range callers stay inside the 8-word RTC mailbox.
 inline volatile uint32_t* mailbox_pointer(uint8_t wordIndex = 0) {
     return (volatile uint32_t*)(uintptr_t)(MAILBOX_BASE_ADDRESS + ((uint32_t)(wordIndex & 0x07u) * 4UL));
 }
 
+// Timestamp of the last 'W' command; watchdogs use this to detect stale host links.
 inline uint32_t serial_register_last_write_ms() {
     return _serial_last_write_ms;
 }
@@ -22,6 +35,7 @@ inline uint32_t serial_register_last_write_ms() {
 inline void serial_register_begin(const char* nodeTag = "SERIAL_REGISTER", uint32_t baud = 115200) {
     _serial_node_tag = nodeTag;
     _serial_last_write_ms = 0;
+    // Silence ESP-IDF log banners so asynchronous text never corrupts the UART protocol.
     esp_log_level_set("*", ESP_LOG_NONE);
     if (baud > 0) {
         Serial.begin(baud);
@@ -47,8 +61,7 @@ inline void _serial_execute_command(char* line) {
 
     if ((line[0] == 'R' || line[0] == 'r') && line[1] == ' ') {
         uint32_t address = (uint32_t)strtoul(line + 2, nullptr, 16);
-        uint32_t value = *(volatile uint32_t*)(uintptr_t)address;
-        Serial.printf("%08X\n", (unsigned int)value);
+        Serial.printf("%08X\n", (unsigned int)_serial_reg_read32(address));
         return;
     }
 
@@ -56,21 +69,22 @@ inline void _serial_execute_command(char* line) {
         char* endPointer = nullptr;
         uint32_t address = (uint32_t)strtoul(line + 2, &endPointer, 16);
         uint32_t value = (uint32_t)strtoul(endPointer, nullptr, 16);
-        *(volatile uint32_t*)(uintptr_t)address = value;
+        _serial_reg_write32(address, value);
         _serial_last_write_ms = millis();
-        uint32_t readBack = *(volatile uint32_t*)(uintptr_t)address;
-        Serial.printf("%08X\n", (unsigned int)readBack);
+        // Read back the actual register so MATLAB sees write-only/RO bit masks.
+        Serial.printf("%08X\n", (unsigned int)_serial_reg_read32(address));
         return;
     }
 
     if ((line[0] == 'D' || line[0] == 'd') && line[1] == ' ') {
         char* endPointer = nullptr;
         uint32_t address = (uint32_t)strtoul(line + 2, &endPointer, 16);
+        // Clamp burst length to 1..64 words so one reply fits a single line buffer.
         int count = (int)strtol(endPointer, nullptr, 10);
         if (count < 1) count = 1;
         if (count > 64) count = 64;
         for (int i = 0; i < count; i++) {
-            uint32_t value = *(volatile uint32_t*)(uintptr_t)(address + (uint32_t)(i * 4));
+            uint32_t value = _serial_reg_read32(address + (uint32_t)(i * 4));
             if (i > 0) Serial.print(' ');
             Serial.printf("%08X", (unsigned int)value);
         }
@@ -81,6 +95,7 @@ inline void _serial_execute_command(char* line) {
     Serial.printf("ERR_UNKNOWN_CMD %s\n", line);
 }
 
+// Non-blocking '\n'-framed line reader; safe to call every iteration of loop().
 inline void serial_register_poll() {
     while (Serial.available() > 0) {
         char ch = (char)Serial.read();

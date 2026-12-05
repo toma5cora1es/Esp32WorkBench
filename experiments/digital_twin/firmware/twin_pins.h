@@ -1,6 +1,7 @@
 #pragma once
-// Hardware-in-the-Loop Digital Twin Pinout (Board A = Device, Board B = Simulator, aligned to Rev 5.2a)
+// Hardware-in-the-Loop Digital Twin Pinout (Board A = Device, Board B = Simulator, 1:1 Rev 5.2a wiring).
 
+// Board A (Device under test): matches Green-AGV Rev 5.2a pinout (note GPIO12 strapping pin & GPIO34/35 input-only).
 #define TWIN_PIN_MOTOR_LEFT_FORWARD       4
 #define TWIN_PIN_MOTOR_LEFT_REVERSE       2
 #define TWIN_PIN_MOTOR_RIGHT_FORWARD      12
@@ -25,6 +26,8 @@
 #define TWIN_WHEEL_BASE_MM                145.0000f
 #define TWIN_TICKS_PER_REV                40
 
+// Board B (Simulator): mirrors Board A pins with directions reversed.
+// GPIO16/17 replace GPIO34/35 because ESP32 34/35 are input-only and Simulator must drive line-sensor outputs.
 #define SIMULATOR_PIN_LINE_LEFT_OUT       16
 #define SIMULATOR_PIN_LINE_MIDDLE_OUT     32
 #define SIMULATOR_PIN_LINE_RIGHT_OUT      17

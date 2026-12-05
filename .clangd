@@ -1,0 +1,21 @@
+# shortcut: repo headers resolve everywhere without a generated compile_commands.json;
+# run `arduino-cli compile --only-compilation-database` locally if you also want Go-to-Definition into ESP-IDF/Arduino SDK headers.
+CompileFlags:
+  Add:
+    - -xc++
+    - -std=gnu++17
+    - -Ifirmware/libraries/serial_register
+    - -Ifirmware/libraries/esp_now_link
+    - -Ifirmware/libraries/wifi_register
+    - -Iexperiments/classroom_vehicle/firmware
+    - -Iexperiments/digital_twin/firmware
+    - -DARDUINO=10812
+    - -DESP32
+    - -DARDUINO_ARCH_ESP32
+  Remove:
+    - -mlongcalls
+    - -fstrict-volatile-bitfields
+    - -fno-tree-switch-conversion
+Diagnostics:
+  Suppress:
+    - pp_file_not_found

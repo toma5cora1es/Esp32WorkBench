@@ -1,4 +1,5 @@
 #pragma once
+// SoftAP TCP register server (mirrors serial_register.h over Wi-Fi on port 3333).
 #include <Arduino.h>
 #include <WiFi.h>
 #include <stdint.h>
@@ -12,6 +13,16 @@ static size_t _wifi_rx_length = 0;
 static const char* _wifi_node_tag = "WIFI_REGISTER";
 static volatile uint32_t _wifi_last_write_ms = 0;
 
+// volatile prevents the compiler from caching memory-mapped I/O or mailbox reads.
+static inline uint32_t _wifi_reg_read32(uint32_t address) {
+    return *(volatile uint32_t*)(uintptr_t)address;
+}
+
+static inline void _wifi_reg_write32(uint32_t address, uint32_t value) {
+    *(volatile uint32_t*)(uintptr_t)address = value;
+}
+
+// Timestamp of the last TCP 'W' command; used by robot watchdogs.
 inline uint32_t wifi_register_last_write_ms() {
     return _wifi_last_write_ms;
 }
@@ -27,6 +38,7 @@ inline void wifi_register_begin(const char* nodeTag, const char* ssid, const cha
 
     WiFi.mode(WIFI_AP);
     WiFi.softAP(ssid, password, channel);
+    // Keep Wi-Fi modem awake so control-loop TCP replies never stall in DTIM sleep.
     WiFi.setSleep(false);
 
     if (_wifi_server != nullptr) {
@@ -34,6 +46,7 @@ inline void wifi_register_begin(const char* nodeTag, const char* ssid, const cha
     }
     _wifi_server = new WiFiServer(port);
     _wifi_server->begin();
+    // Disable Nagle's algorithm so short ASCII replies flush immediately.
     _wifi_server->setNoDelay(true);
 }
 
@@ -45,6 +58,7 @@ inline void _wifi_execute_command(WiFiClient& client, char* line) {
         return;
     }
 
+    // Format into one buffer so each reply leaves as a single TCP packet (64 * 9 B < 640 B).
     char outBuf[640];
     int outLen = 0;
 
@@ -57,8 +71,7 @@ inline void _wifi_execute_command(WiFiClient& client, char* line) {
 
     if ((line[0] == 'R' || line[0] == 'r') && line[1] == ' ') {
         uint32_t address = (uint32_t)strtoul(line + 2, nullptr, 16);
-        uint32_t value = *(volatile uint32_t*)(uintptr_t)address;
-        outLen = snprintf(outBuf, sizeof(outBuf), "%08X\n", (unsigned int)value);
+        outLen = snprintf(outBuf, sizeof(outBuf), "%08X\n", (unsigned int)_wifi_reg_read32(address));
         client.write((const uint8_t*)outBuf, outLen);
         return;
     }
@@ -67,10 +80,9 @@ inline void _wifi_execute_command(WiFiClient& client, char* line) {
         char* endPointer = nullptr;
         uint32_t address = (uint32_t)strtoul(line + 2, &endPointer, 16);
         uint32_t value = (uint32_t)strtoul(endPointer, nullptr, 16);
-        *(volatile uint32_t*)(uintptr_t)address = value;
+        _wifi_reg_write32(address, value);
         _wifi_last_write_ms = millis();
-        uint32_t readBack = *(volatile uint32_t*)(uintptr_t)address;
-        outLen = snprintf(outBuf, sizeof(outBuf), "%08X\n", (unsigned int)readBack);
+        outLen = snprintf(outBuf, sizeof(outBuf), "%08X\n", (unsigned int)_wifi_reg_read32(address));
         client.write((const uint8_t*)outBuf, outLen);
         return;
     }
@@ -82,7 +94,7 @@ inline void _wifi_execute_command(WiFiClient& client, char* line) {
         if (count < 1) count = 1;
         if (count > 64) count = 64;
         for (int i = 0; i < count && outLen < (int)sizeof(outBuf) - 12; i++) {
-            uint32_t value = *(volatile uint32_t*)(uintptr_t)(address + (uint32_t)(i * 4));
+            uint32_t value = _wifi_reg_read32(address + (uint32_t)(i * 4));
             outLen += snprintf(outBuf + outLen, sizeof(outBuf) - outLen,
                 (i > 0) ? " %08X" : "%08X", (unsigned int)value);
         }
@@ -95,20 +107,25 @@ inline void _wifi_execute_command(WiFiClient& client, char* line) {
     client.write((const uint8_t*)outBuf, outLen);
 }
 
+// Replace any previous client on reconnect so MATLAB never hangs behind a stale socket.
+inline void _wifi_accept_client() {
+    WiFiClient incoming = _wifi_server->accept();
+    if (!incoming) {
+        return;
+    }
+    if (_wifi_client && _wifi_client.connected()) {
+        _wifi_client.stop();
+    }
+    _wifi_client = incoming;
+    _wifi_client.setNoDelay(true);
+    _wifi_rx_length = 0;
+}
+
 inline void wifi_register_poll() {
     if (_wifi_server == nullptr) {
         return;
     }
-
-    WiFiClient incoming = _wifi_server->accept();
-    if (incoming) {
-        if (_wifi_client && _wifi_client.connected()) {
-            _wifi_client.stop();
-        }
-        _wifi_client = incoming;
-        _wifi_client.setNoDelay(true);
-        _wifi_rx_length = 0;
-    }
+    _wifi_accept_client();
 
     while (_wifi_client && _wifi_client.connected() && _wifi_client.available() > 0) {
         char ch = (char)_wifi_client.read();

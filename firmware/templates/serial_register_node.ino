@@ -1,3 +1,4 @@
+// Minimal USB UART register server (115200 baud) for direct register inspection from MATLAB.
 #include <serial_register.h>
 
 void setup() {
