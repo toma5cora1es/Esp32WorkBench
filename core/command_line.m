@@ -1,5 +1,5 @@
 function varargout = command_line(cmd, varargin)
-%COMMAND_LINE Thin generic CLI dispatcher over serial_link, registers, register_map, builder, and logger.
+%COMMAND_LINE Generic cross-platform CLI dispatcher for ESP32, Arduino Nano, and STM32 Nucleo-F446RE.
 
     if nargin == 0 || strcmpi(strtrim(char(cmd)), 'help')
         print_help();
@@ -10,12 +10,30 @@ function varargout = command_line(cmd, varargin)
     act = lower(strtrim(char(cmd)));
     args = varargin;
     if strcmp(act, 'on')
-        port = upper(strtrim(char(args{1})));
+        port = configuration('normalize_port', args{1});
         act  = lower(strtrim(char(args{2})));
         args = args(3:end);
     end
 
     switch act
+        case {'board', 'target'}
+            if isempty(args)
+                out = configuration('get');
+                cfg = configuration();
+                logger('normal', 'CLI', 'TARGET', sprintf('%s | %s (%s | %d-bit)', ...
+                    out, cfg.displayName, cfg.toolchain.fqbn, cfg.registerWidthBits));
+            else
+                cfg = configuration('set', args{1});
+                out = cfg.target;
+                logger('normal', 'CLI', 'TARGET', sprintf('Switched to %s | %s (%d-bit)', ...
+                    cfg.target, cfg.displayName, cfg.registerWidthBits));
+            end
+        case 'boards'
+            out = configuration('profiles');
+            for k = 1:numel(out)
+                logger('normal', 'CLI', 'BOARD', sprintf('%-28s | %-44s | %d-bit | %s', ...
+                    out(k).target, out(k).displayName, out(k).registerWidthBits, out(k).uploadProtocol));
+            end
         case 'log'
             if isempty(args), out = logger('get_level');
             elseif strcmpi(char(args{1}), 'history'), out = logger('history');
@@ -23,6 +41,10 @@ function varargout = command_line(cmd, varargin)
             end
         case 'scan'
             out = serial_link('scan');
+            mountPath = builder('detect_mass_storage');
+            if ~isempty(mountPath)
+                logger('normal', 'CLI', 'MASS_STORAGE', sprintf('Detected Nucleo mass storage at %s', mountPath));
+            end
         case 'connect'
             out = serial_link('connect', args{:});
         case 'disconnect'
@@ -30,14 +52,14 @@ function varargout = command_line(cmd, varargin)
             else, out = serial_link('disconnect', args{:});
             end
         case 'status'
-            if isempty(port) && ~isempty(args), port = upper(strtrim(char(args{1}))); end
+            if isempty(port) && ~isempty(args), port = configuration('normalize_port', args{1}); end
             out = query_status(port);
         case {'compile', 'flash', 'update'}
             out = builder(act, args{:});
         case {'registers', 'register_map'}
             if isempty(args), out = register_map('query', '');
-            elseif strcmpi(char(args{1}), 'compile'), out = register_map('compile');
-            else, out = register_map('query', args{1});
+            elseif strcmpi(char(args{1}), 'compile'), out = register_map('compile', args{2:end});
+            else, out = register_map('query', args{:});
             end
         case 'read'
             [v, t] = registers('read', port, args{1}, arg_or(args, 2, []), nargout == 0);
@@ -55,7 +77,7 @@ function varargout = command_line(cmd, varargin)
             else, out = serial_link('command', port, args{1});
             end
         otherwise
-            error('ESP32:UnknownCmd', 'Unknown command "%s". Run command_line help.', act);
+            error('Workbench:UnknownCmd', 'Unknown command "%s". Run command_line help.', act);
     end
 
     if nargout > 0, varargout{1} = out; end
@@ -84,10 +106,11 @@ end
 
 function print_help()
     fprintf(1, [ ...
-        '\n=== ESP32 GENERIC WORKBENCH COMMAND LINE ===\n' ...
+        '\n=== MULTI-BOARD WORKBENCH COMMAND LINE (ESP32 | ARDUINO NANO | STM32 NUCLEO-F446RE) ===\n' ...
+        '  command_line boards | board [''esp32''|''arduino_nano''|''arduino_nano_old_bootloader''|''stm32_nucleo_f446re'']\n' ...
         '  command_line scan | connect(port,[baud]) | disconnect([port|''all'']) | status([port])\n' ...
-        '  command_line compile(sketchPath, [''partitions'', scheme])\n' ...
-        '  command_line flash(sketchPath, port, [''partitions'', scheme])\n' ...
+        '  command_line compile(sketchPath, [''board'', target], [''fqbn'', fqbn], [''partitions'', scheme])\n' ...
+        '  command_line flash(sketchPath, portOrAuto, [''board'', target], [''upload_method'', ''mass_storage''|''swd''])\n' ...
         '  command_line update\n' ...
         '  command_line registers [query | ''compile'']\n' ...
         '  command_line read(reg,[n]) | write(reg,val) | dump(reg,n) | bits(reg,field,[val]) | command(str)\n' ...

@@ -6,6 +6,7 @@ function output = paths(kind, argument)
         rootDirectory = fileparts(fileparts(mfilename('fullpath')));
     end
 
+    cfg = configuration();
     map = struct( ...
         'root',             rootDirectory, ...
         'core',             fullfile(rootDirectory, 'core'), ...
@@ -14,7 +15,7 @@ function output = paths(kind, argument)
         'templates',        fullfile(rootDirectory, 'firmware', 'templates'), ...
         'databases',        fullfile(rootDirectory, 'databases'), ...
         'build',            fullfile(rootDirectory, 'build'), ...
-        'registerDatabase', fullfile(rootDirectory, 'databases', 'esp32_registers.json'));
+        'registerDatabase', fullfile(rootDirectory, 'databases', cfg.registerDatabaseFile));
 
     if nargin == 0 || isempty(kind)
         output = map;
@@ -23,7 +24,12 @@ function output = paths(kind, argument)
 
     switch lower(strtrim(char(kind)))
         case 'register_database'
-            output = map.registerDatabase;
+            if nargin >= 2 && ~isempty(argument)
+                targetCfg = configuration(argument);
+                output = fullfile(map.databases, targetCfg.registerDatabaseFile);
+            else
+                output = map.registerDatabase;
+            end
         case 'resolve'
             sanitized = strrep(strrep(strtrim(char(argument)), '/', filesep), '\', filesep);
             if isfile(sanitized) || isfolder(sanitized)
@@ -44,7 +50,7 @@ function output = paths(kind, argument)
         case 'relative'
             relativePath = strrep(char(argument), '\', '/');
             prefix = [strrep(map.root, '\', '/') '/'];
-            if startsWith(relativePath, prefix, 'IgnoreCase', true)
+            if startsWith(relativePath, prefix, 'IgnoreCase', ispc)
                 relativePath = extractAfter(relativePath, strlength(prefix));
             end
             output = relativePath;

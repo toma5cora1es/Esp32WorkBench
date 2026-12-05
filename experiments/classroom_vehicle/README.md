@@ -16,7 +16,7 @@ Hardware pin definitions, PWM limits, watchdogs, and wheel kinematics live in [f
 - `interface/room_mapper.m` — 2D log-odds occupancy grid UI (`150 x 150 cm` arena, `5 cm` cells).
 - `interface/run_report.m` — Pose error and latency statistics, `.mat`/`.csv` export, and summary plot.
 - `interface/vehicle_bench_test.m` — Hardware bench tests (`link`, `leds_buzzer`, `watchdog`, `ultrasonic`, `sonar_live`, `motors`, `straight`, `deadband`).
-- `interface/wifi_connection.m` / `interface/wifi_transport.m` — Windows `netsh` helper and TCP line transport for `wifi_master.ino`.
+- `interface/wifi_connection.m` / `interface/wifi_transport.m` — Cross-platform Wi-Fi helper (Windows `netsh` / Linux `nmcli`) and TCP line transport for `wifi_master.ino`.
 
 ## Hardware Pinout & Jumpers (Rev 5.2a)
 

@@ -17,6 +17,9 @@ function twin_explorer(devicePort, simulatorPort, mapName, revealTruth)
     logOdds  = zeros(nCells, nCells);
     axCoords = linspace(-world.halfM, world.halfM, nCells);
 
+    devicePort    = configuration('normalize_port', devicePort);
+    simulatorPort = configuration('normalize_port', simulatorPort);
+
     serial_link('connect', devicePort, 115200);
     serial_link('connect', simulatorPort, 115200);
     logger('set_level', 'warning', 'error');
@@ -28,7 +31,7 @@ function twin_explorer(devicePort, simulatorPort, mapName, revealTruth)
     busy = false;
 
     pnl = [0.06 0.08 0.11];
-    fig = figure('Name', sprintf('Green-AGV Twin (%s <-> %s | %s)', upper(devicePort), upper(simulatorPort), world.name), ...
+    fig = figure('Name', sprintf('Green-AGV Twin (%s <-> %s | %s)', devicePort, simulatorPort, world.name), ...
         'NumberTitle', 'off', 'MenuBar', 'none', 'ToolBar', 'none', 'Color', [0.08 0.10 0.14], ...
         'Position', [40 40 1280 720], 'Tag', 'TWIN_EXPLORER', ...
         'WindowKeyPressFcn', @onKeyDown, 'WindowKeyReleaseFcn', @onKeyUp, 'CloseRequestFcn', @onClose);

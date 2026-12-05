@@ -17,9 +17,9 @@ function out = wifi_transport(action, varargin)
             configureTerminator(tc, "LF"); flush(tc);
             writeline(tc, 'STATUS');
             resp = strtrim(char(readline(tc)));
-            if ~(contains(resp, 'ESP32_READY') || contains(resp, 'WORKBENCH_READY'))
+            if ~(contains(resp, 'WORKBENCH_READY') || contains(resp, 'ESP32_READY') || contains(resp, 'WB_READY'))
                 delete(tc); tc = [];
-                error('WifiTransport:BadHandshake', 'Expected ESP32_READY, got "%s".', resp);
+                error('WifiTransport:BadHandshake', 'Expected WORKBENCH_READY or ESP32_READY, got "%s".', resp);
             end
             logger('normal', 'WIFI_IO', 'CONNECTED', resp);
             out = true;

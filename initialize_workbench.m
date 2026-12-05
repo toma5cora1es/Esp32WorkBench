@@ -1,5 +1,5 @@
 function wsPaths = initialize_workbench()
-%INITIALIZE_WORKBENCH Initialize standalone generic ESP32 core (zero experiment coupling).
+%INITIALIZE_WORKBENCH Initialize standalone generic workbench core across all supported boards.
 
     rootDirectory = fileparts(mfilename('fullpath'));
     setenv('WORKBENCH_ROOT', rootDirectory);
@@ -7,5 +7,7 @@ function wsPaths = initialize_workbench()
 
     enabledLevels = logger('set_level', 'all');
     wsPaths = paths();
-    logger('normal', 'INIT', 'READY', sprintf('Root=%s | Log=%s', wsPaths.root, upper(strjoin(enabledLevels, ','))));
+    cfg = configuration();
+    logger('normal', 'INIT', 'READY', sprintf('Root=%s | Board=%s | Log=%s', ...
+        wsPaths.root, cfg.target, upper(strjoin(enabledLevels, ','))));
 end

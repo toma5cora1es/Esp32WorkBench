@@ -4,6 +4,9 @@ function checks = wire_audit(devicePort, simulatorPort)
     CMD_ADDR   = 0x50001800u32;
     TELEM_ADDR = 0x50001804u32;
 
+    devicePort    = configuration('normalize_port', devicePort);
+    simulatorPort = configuration('normalize_port', simulatorPort);
+
     serial_link('connect', devicePort, 115200);
     serial_link('connect', simulatorPort, 115200);
 
@@ -25,12 +28,23 @@ function checks = wire_audit(devicePort, simulatorPort)
         usMm  = double(bitshift(dutW(2), -16));
         lineM = double(bitand(bitshift(dutW(2), -8), 7));
 
+        devArch = serial_link('state', devicePort).Architecture;
+        if isempty(devArch), devArch = configuration().architecture; end
+        switch lower(devArch)
+            case 'avr'
+                minFreq = 300;  lblL = 'Motor L PWM (D5)';  lblR = 'Motor R PWM (D9)';  lblUs = 'Sonar (D7/D4)';
+            case 'stm32'
+                minFreq = 1500; lblL = 'Motor L PWM (D5)';  lblR = 'Motor R PWM (D9)';  lblUs = 'Sonar (D7/D4)';
+            otherwise
+                minFreq = 1500; lblL = 'Motor L PWM (D4)';  lblR = 'Motor R PWM (D12)'; lblUs = 'Sonar (D26/D27)';
+        end
+
         checks = {
-            'Motor L PWM (D4)',   abs(pwmL - 60) <= 5 && freqL > 1500, sprintf('%d%% @ %d Hz', pwmL, freqL);
-            'Motor R PWM (D12)',  abs(pwmR - 60) <= 5 && freqR > 1500, sprintf('%d%% @ %d Hz', pwmR, freqR);
-            'LEDs (FL/FR/RR/RL)', leds == 15,                          sprintf('Mask=0x%X', leds);
-            'Line L/M/R',         lineM == 5,                          sprintf('Read=%s', dec2bin(lineM, 3));
-            'Sonar (D26/D27)',    trig > 0 && abs(usMm - 350) <= 35,   sprintf('Trig=%d Meas=%d mm', trig, usMm)
+            lblL,                 abs(pwmL - 60) <= 5 && freqL > minFreq, sprintf('%d%% @ %d Hz', pwmL, freqL);
+            lblR,                 abs(pwmR - 60) <= 5 && freqR > minFreq, sprintf('%d%% @ %d Hz', pwmR, freqR);
+            'LEDs (FL/FR/RR/RL)', leds == 15,                             sprintf('Mask=0x%X', leds);
+            'Line L/M/R',         lineM == 5,                             sprintf('Read=%s', dec2bin(lineM, 3));
+            lblUs,                trig > 0 && abs(usMm - 350) <= 35,      sprintf('Trig=%d Meas=%d mm', trig, usMm)
         };
 
         for k = 1:size(checks, 1)

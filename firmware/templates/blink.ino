@@ -1,9 +1,13 @@
+#ifndef LED_BUILTIN
+#define LED_BUILTIN 2
+#endif
+
 void setup() {
     Serial.begin(115200);
-    pinMode(2, OUTPUT);
+    pinMode(LED_BUILTIN, OUTPUT);
 }
 
 void loop() {
-    digitalWrite(2, !digitalRead(2));
+    digitalWrite(LED_BUILTIN, !digitalRead(LED_BUILTIN));
     delay(500);
 }

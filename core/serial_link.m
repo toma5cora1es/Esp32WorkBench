@@ -1,5 +1,5 @@
 function [output, latencyMs] = serial_link(action, varargin)
-%SERIAL_LINK Multi-port fail-fast ASCII line transport for ESP32 nodes.
+%SERIAL_LINK Multi-port fail-fast ASCII line transport for ESP32, AVR, and STM32 nodes.
 
     persistent connections
     if isempty(connections), connections = struct(); end
@@ -19,13 +19,13 @@ function [output, latencyMs] = serial_link(action, varargin)
 
         case 'state'
             if ~isempty(varargin) && ~isempty(varargin{1})
-                targetPort = upper(strtrim(char(varargin{1})));
+                targetPort = configuration('normalize_port', varargin{1});
                 key = matlab.lang.makeValidName(targetPort);
                 if isfield(connections, key)
                     output = connections.(key);
                 else
                     output = struct('Connected', false, 'Target', targetPort, 'Baud', 0, ...
-                        'SerialObject', [], 'Busy', false, 'LastLatencyMs', 0);
+                        'Architecture', '', 'NodeTag', '', 'SerialObject', [], 'Busy', false, 'LastLatencyMs', 0);
                 end
                 return;
             end
@@ -35,17 +35,31 @@ function [output, latencyMs] = serial_link(action, varargin)
 
         case 'connect'
             if isempty(varargin) || isempty(varargin{1})
-                error('ESP32:MissingPort', 'Explicit serial port required (e.g. COM8).');
+                error('Workbench:MissingPort', 'Explicit serial port required (e.g. COM8 or /dev/ttyUSB0).');
             end
-            targetPort = upper(strtrim(char(varargin{1})));
+            targetPort = configuration('normalize_port', varargin{1});
             key = matlab.lang.makeValidName(targetPort);
             if isfield(connections, key)
-                error('ESP32:AlreadyConnected', '%s is already connected.', targetPort);
+                error('Workbench:AlreadyConnected', '%s is already connected.', targetPort);
             end
 
             cfg = configuration();
-            baud = cfg.serial.defaultBaud;
-            if numel(varargin) >= 2 && ~isempty(varargin{2}), baud = double(varargin{2}); end
+            baud = [];
+            optIdx = 2;
+            if numel(varargin) >= 2 && isnumeric(varargin{2})
+                if ~isempty(varargin{2}), baud = double(varargin{2}); end
+                optIdx = 3;
+            end
+            while optIdx <= numel(varargin)
+                optName = lower(strtrim(char(varargin{optIdx})));
+                if ismember(optName, {'board', 'target'}) && optIdx + 1 <= numel(varargin)
+                    cfg = configuration(varargin{optIdx + 1});
+                    optIdx = optIdx + 2;
+                else
+                    error('Workbench:BadSerialOption', 'Unknown connect option: %s', char(varargin{optIdx}));
+                end
+            end
+            if isempty(baud), baud = cfg.serial.defaultBaud; end
 
             stale = serialportfind('Port', targetPort);
             if ~isempty(stale)
@@ -61,12 +75,36 @@ function [output, latencyMs] = serial_link(action, varargin)
                 read(sp, sp.NumBytesAvailable, 'uint8');
             end
 
-            [response, latencyMs] = transmit_receive(sp, targetPort, 'STATUS');
-            if ~(contains(response, 'ESP32_READY') || contains(response, 'WORKBENCH_READY'))
-                delete(sp);
-                error('ESP32:BadHandshake', 'Expected ESP32_READY on %s, got "%s".', targetPort, response);
+            maxTries = max(1, double(cfg.serial.handshakeRetries));
+            response = '';
+            latencyMs = 0;
+            lastErr = [];
+            for attempt = 1:maxTries
+                try
+                    [response, latencyMs] = transmit_receive(sp, targetPort, 'STATUS');
+                    if is_ready_handshake(response)
+                        lastErr = [];
+                        break;
+                    end
+                catch ME
+                    lastErr = ME;
+                end
+                if attempt < maxTries
+                    pause(0.35);
+                    if sp.NumBytesAvailable > 0
+                        read(sp, sp.NumBytesAvailable, 'uint8');
+                    end
+                end
             end
+            if ~isempty(lastErr) || ~is_ready_handshake(response)
+                delete(sp);
+                if ~isempty(lastErr), rethrow(lastErr); end
+                error('Workbench:BadHandshake', 'Expected WORKBENCH_READY, ESP32_READY, or WB_READY on %s, got "%s".', targetPort, response);
+            end
+
+            [arch, nodeTag] = parse_handshake(response, cfg.architecture);
             connections.(key) = struct('Connected', true, 'Target', targetPort, 'Baud', baud, ...
+                'Architecture', arch, 'NodeTag', nodeTag, ...
                 'SerialObject', sp, 'Busy', false, 'LastLatencyMs', latencyMs);
             logger('normal', 'SERIAL', 'CONNECTED', sprintf('%s ready (%.1f ms) | %s', targetPort, latencyMs, response));
             output = true;
@@ -99,7 +137,7 @@ function [output, latencyMs] = serial_link(action, varargin)
             end
             key = resolve_key(connections, targetArgument);
             if connections.(key).Busy
-                error('ESP32:Busy', '%s is busy.', connections.(key).Target);
+                error('Workbench:PortBusy', '%s is busy.', connections.(key).Target);
             end
             connections.(key).Busy = true;
             try
@@ -113,22 +151,40 @@ function [output, latencyMs] = serial_link(action, varargin)
             end
 
         otherwise
-            error('ESP32:BadSerialAction', 'Unknown serial_link action: %s', char(action));
+            error('Workbench:BadSerialAction', 'Unknown serial_link action: %s', char(action));
+    end
+end
+
+function ok = is_ready_handshake(response)
+    ok = contains(response, 'WORKBENCH_READY') || contains(response, 'ESP32_READY') || contains(response, 'WB_READY');
+end
+
+function [arch, nodeTag] = parse_handshake(response, fallbackArch)
+    arch = lower(strtrim(char(fallbackArch)));
+    nodeTag = '';
+    tokens = strsplit(strtrim(char(response)));
+    if numel(tokens) >= 2, nodeTag = tokens{2}; end
+    archMatch = regexp(response, 'ARCH=([A-Za-z0-9_]+)', 'tokens', 'once');
+    if ~isempty(archMatch)
+        arch = lower(strtrim(archMatch{1}));
+    elseif contains(response, 'ESP32_READY')
+        arch = 'esp32';
     end
 end
 
 function key = resolve_key(connections, explicitPort)
     keys = fieldnames(connections);
-    if isempty(keys), error('ESP32:NotConnected', 'No serial ports connected.'); end
+    if isempty(keys), error('Workbench:NotConnected', 'No serial ports connected.'); end
     if ~isempty(explicitPort)
-        key = matlab.lang.makeValidName(upper(strtrim(char(explicitPort))));
+        normalizedPort = configuration('normalize_port', explicitPort);
+        key = matlab.lang.makeValidName(normalizedPort);
         if ~isfield(connections, key)
-            error('ESP32:NotConnected', 'Port %s is not connected.', upper(char(explicitPort)));
+            error('Workbench:NotConnected', 'Port %s is not connected.', normalizedPort);
         end
         return;
     end
     if numel(keys) > 1
-        error('ESP32:AmbiguousPort', 'Multiple ports open; specify port explicitly.');
+        error('Workbench:AmbiguousPort', 'Multiple ports open; specify port explicitly.');
     end
     key = keys{1};
 end
@@ -150,7 +206,7 @@ function [response, ms] = transmit_receive(sp, targetPort, rawCommand)
     writeline(sp, rawCommand);
     response = strtrim(char(readline(sp)));
     if isempty(response)
-        error('ESP32:SerialTimeout', 'Timeout on %s for "%s".', targetPort, rawCommand);
+        error('Workbench:SerialTimeout', 'Timeout on %s for "%s".', targetPort, rawCommand);
     end
     ms = toc(t0) * 1000.0;
     logger('normal', 'SERIAL', 'RX', sprintf('[%s] (%.1f ms) %s', targetPort, ms, response));

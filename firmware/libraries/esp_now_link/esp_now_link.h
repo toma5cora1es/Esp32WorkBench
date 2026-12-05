@@ -1,4 +1,8 @@
 #pragma once
+#if !defined(ARDUINO_ARCH_ESP32)
+#error "esp_now_link.h requires an ESP32 target."
+#endif
+
 #include <WiFi.h>
 #include <esp_now.h>
 #include <esp_wifi.h>

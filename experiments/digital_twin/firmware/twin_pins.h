@@ -1,29 +1,123 @@
 #pragma once
-// Hardware-in-the-Loop Digital Twin Pinout (Board A = Device, Board B = Simulator, aligned to Rev 5.2a)
+// Hardware-in-the-Loop Digital Twin Pinout (Board A = Device, Board B = Simulator)
 
-#define TWIN_PIN_MOTOR_LEFT_FORWARD       4
-#define TWIN_PIN_MOTOR_LEFT_REVERSE       2
-#define TWIN_PIN_MOTOR_RIGHT_FORWARD      12
-#define TWIN_PIN_MOTOR_RIGHT_REVERSE      13
-#define TWIN_PIN_ENCODER_LEFT             19
-#define TWIN_PIN_ENCODER_RIGHT            18
-#define TWIN_PIN_ULTRASONIC_TRIGGER       26
-#define TWIN_PIN_ULTRASONIC_ECHO          27
-#define TWIN_PIN_LINE_LEFT                34
-#define TWIN_PIN_LINE_MIDDLE              32
-#define TWIN_PIN_LINE_RIGHT               35
-#define TWIN_PIN_BUTTON_ONE               5
-#define TWIN_PIN_BUTTON_TWO               15
-#define TWIN_PIN_LED_FRONT_LEFT           25
-#define TWIN_PIN_LED_FRONT_RIGHT          33
-#define TWIN_PIN_LED_REAR_RIGHT           14
-#define TWIN_PIN_LED_REAR_LEFT            23
+#define TWIN_WHEEL_DIAMETER_MM 65.0000f
+#define TWIN_WHEEL_BASE_MM     145.0000f
+#define TWIN_TICKS_PER_REV     40
 
-#define TWIN_PWM_FREQUENCY_HZ             2000
-#define TWIN_PWM_RESOLUTION_BITS          10
-#define TWIN_WHEEL_DIAMETER_MM            65.0000f
-#define TWIN_WHEEL_BASE_MM                145.0000f
-#define TWIN_TICKS_PER_REV                40
+#if defined(__AVR__)
+// Arduino Nano (ATmega328P) — 1:1 pin-to-pin wiring between Nano A (Device) and Nano B (Simulator)
+// D0/D1 reserved for USB Serial; A5 spare.
+// Motor PWM pins (D5/D6 Timer0 ~976 Hz, D9/D10 Timer1 ~490 Hz) are hardware PWM on Device
+// and Pin Change Interrupts (PCINT2 / PCINT0) on Simulator.
+// Encoders on D2/D3 use INT0/INT1 on Device; Echo (D4) and Trig (D7) use PCINT2.
+
+#define TWIN_PIN_ENCODER_LEFT          2
+#define TWIN_PIN_ENCODER_RIGHT         3
+#define TWIN_PIN_ULTRASONIC_ECHO       4
+#define TWIN_PIN_MOTOR_LEFT_FORWARD    5
+#define TWIN_PIN_MOTOR_LEFT_REVERSE    6
+#define TWIN_PIN_ULTRASONIC_TRIGGER    7
+#define TWIN_PIN_LINE_LEFT             8
+#define TWIN_PIN_MOTOR_RIGHT_FORWARD   9
+#define TWIN_PIN_MOTOR_RIGHT_REVERSE   10
+#define TWIN_PIN_LINE_MIDDLE           11
+#define TWIN_PIN_LINE_RIGHT            12
+#define TWIN_PIN_BUTTON_ONE            13
+#define TWIN_PIN_BUTTON_TWO            A0
+#define TWIN_PIN_LED_FRONT_LEFT        A1
+#define TWIN_PIN_LED_FRONT_RIGHT       A2
+#define TWIN_PIN_LED_REAR_RIGHT        A3
+#define TWIN_PIN_LED_REAR_LEFT         A4
+
+#define TWIN_PWM_RESOLUTION_BITS       8
+
+#define SIMULATOR_PIN_ENCODER_LEFT_OUT    2
+#define SIMULATOR_PIN_ENCODER_RIGHT_OUT   3
+#define SIMULATOR_PIN_ULTRASONIC_ECHO_OUT 4
+#define SIMULATOR_PIN_MOTOR_LEFT_FWD_IN   5
+#define SIMULATOR_PIN_MOTOR_LEFT_REV_IN   6
+#define SIMULATOR_PIN_ULTRASONIC_TRIG_IN  7
+#define SIMULATOR_PIN_LINE_LEFT_OUT       8
+#define SIMULATOR_PIN_MOTOR_RIGHT_FWD_IN  9
+#define SIMULATOR_PIN_MOTOR_RIGHT_REV_IN  10
+#define SIMULATOR_PIN_LINE_MIDDLE_OUT     11
+#define SIMULATOR_PIN_LINE_RIGHT_OUT      12
+#define SIMULATOR_PIN_BUTTON_ONE_OUT      13
+#define SIMULATOR_PIN_BUTTON_TWO_OUT      A0
+#define SIMULATOR_PIN_LED_FRONT_LEFT_IN   A1
+#define SIMULATOR_PIN_LED_FRONT_RIGHT_IN  A2
+#define SIMULATOR_PIN_LED_REAR_RIGHT_IN   A3
+#define SIMULATOR_PIN_LED_REAR_LEFT_IN    A4
+
+#elif defined(ARDUINO_ARCH_STM32)
+// STMicroelectronics Nucleo-F446RE — 1:1 Arduino Uno R3 header wiring (D0/D1 reserved for USART2 ST-LINK)
+// EXTI lines are conflict-free on both boards:
+//   Device:    D2 (PA10 -> EXTI10), D3 (PB3 -> EXTI3), D4 (PB5 -> EXTI5)
+//   Simulator: D5 (PB4 -> EXTI4), D6 (PB10 -> EXTI10), D7 (PA8 -> EXTI8), D9 (PC7 -> EXTI7), D10 (PB6 -> EXTI6)
+
+#define TWIN_PIN_ENCODER_LEFT          2
+#define TWIN_PIN_ENCODER_RIGHT         3
+#define TWIN_PIN_ULTRASONIC_ECHO       4
+#define TWIN_PIN_MOTOR_LEFT_FORWARD    5
+#define TWIN_PIN_MOTOR_LEFT_REVERSE    6
+#define TWIN_PIN_ULTRASONIC_TRIGGER    7
+#define TWIN_PIN_LINE_LEFT             8
+#define TWIN_PIN_MOTOR_RIGHT_FORWARD   9
+#define TWIN_PIN_MOTOR_RIGHT_REVERSE   10
+#define TWIN_PIN_LINE_MIDDLE           11
+#define TWIN_PIN_LINE_RIGHT            12
+#define TWIN_PIN_BUTTON_ONE            13
+#define TWIN_PIN_BUTTON_TWO            A0
+#define TWIN_PIN_LED_FRONT_LEFT        A1
+#define TWIN_PIN_LED_FRONT_RIGHT       A2
+#define TWIN_PIN_LED_REAR_RIGHT        A3
+#define TWIN_PIN_LED_REAR_LEFT         A4
+
+#define TWIN_PWM_FREQUENCY_HZ          2000
+#define TWIN_PWM_RESOLUTION_BITS       10
+
+#define SIMULATOR_PIN_ENCODER_LEFT_OUT    2
+#define SIMULATOR_PIN_ENCODER_RIGHT_OUT   3
+#define SIMULATOR_PIN_ULTRASONIC_ECHO_OUT 4
+#define SIMULATOR_PIN_MOTOR_LEFT_FWD_IN   5
+#define SIMULATOR_PIN_MOTOR_LEFT_REV_IN   6
+#define SIMULATOR_PIN_ULTRASONIC_TRIG_IN  7
+#define SIMULATOR_PIN_LINE_LEFT_OUT       8
+#define SIMULATOR_PIN_MOTOR_RIGHT_FWD_IN  9
+#define SIMULATOR_PIN_MOTOR_RIGHT_REV_IN  10
+#define SIMULATOR_PIN_LINE_MIDDLE_OUT     11
+#define SIMULATOR_PIN_LINE_RIGHT_OUT      12
+#define SIMULATOR_PIN_BUTTON_ONE_OUT      13
+#define SIMULATOR_PIN_BUTTON_TWO_OUT      A0
+#define SIMULATOR_PIN_LED_FRONT_LEFT_IN   A1
+#define SIMULATOR_PIN_LED_FRONT_RIGHT_IN  A2
+#define SIMULATOR_PIN_LED_REAR_RIGHT_IN   A3
+#define SIMULATOR_PIN_LED_REAR_LEFT_IN    A4
+
+#else
+// ESP32-WROOM-32 (aligned to Green-AGV Rev 5.2a)
+
+#define TWIN_PIN_MOTOR_LEFT_FORWARD    4
+#define TWIN_PIN_MOTOR_LEFT_REVERSE    2
+#define TWIN_PIN_MOTOR_RIGHT_FORWARD   12
+#define TWIN_PIN_MOTOR_RIGHT_REVERSE   13
+#define TWIN_PIN_ENCODER_LEFT          19
+#define TWIN_PIN_ENCODER_RIGHT         18
+#define TWIN_PIN_ULTRASONIC_TRIGGER    26
+#define TWIN_PIN_ULTRASONIC_ECHO       27
+#define TWIN_PIN_LINE_LEFT             34
+#define TWIN_PIN_LINE_MIDDLE           32
+#define TWIN_PIN_LINE_RIGHT            35
+#define TWIN_PIN_BUTTON_ONE            5
+#define TWIN_PIN_BUTTON_TWO            15
+#define TWIN_PIN_LED_FRONT_LEFT        25
+#define TWIN_PIN_LED_FRONT_RIGHT       33
+#define TWIN_PIN_LED_REAR_RIGHT        14
+#define TWIN_PIN_LED_REAR_LEFT         23
+
+#define TWIN_PWM_FREQUENCY_HZ          2000
+#define TWIN_PWM_RESOLUTION_BITS       10
 
 #define SIMULATOR_PIN_LINE_LEFT_OUT       16
 #define SIMULATOR_PIN_LINE_MIDDLE_OUT     32
@@ -42,3 +136,4 @@
 #define SIMULATOR_PIN_LED_FRONT_RIGHT_IN  33
 #define SIMULATOR_PIN_LED_REAR_RIGHT_IN   14
 #define SIMULATOR_PIN_LED_REAR_LEFT_IN    23
+#endif

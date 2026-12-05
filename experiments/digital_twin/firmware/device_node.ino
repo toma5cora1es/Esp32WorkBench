@@ -1,18 +1,76 @@
 #include <math.h>
 #include <serial_register.h>
 #include "twin_pins.h"
+
+#if defined(__AVR__)
+#include <avr/interrupt.h>
+#elif defined(ARDUINO_ARCH_STM32)
+static inline uint32_t _stm32_critical_enter() {
+    uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    return primask;
+}
+static inline void _stm32_critical_exit(uint32_t primask) {
+    if (!primask) __enable_irq();
+}
+#else
 #include "driver/gpio.h"
 #include "esp_timer.h"
+#endif
 
 static volatile uint32_t* const COMMAND_WORD = mailbox_pointer(0);
 static volatile uint32_t* const TELEMETRY    = mailbox_pointer(1);
 
+#if defined(ARDUINO_ARCH_ESP32)
 static portMUX_TYPE gMux = portMUX_INITIALIZER_UNLOCKED;
-static volatile int32_t  gEncoderLeft = 0, gEncoderRight = 0;
-static volatile int8_t   gDirLeft = 1, gDirRight = 1;
-static volatile int64_t  gEchoRiseUs = 0;
+#endif
+
+static volatile int32_t gEncoderLeft = 0, gEncoderRight = 0;
+static volatile int8_t  gDirLeft = 1, gDirRight = 1;
+#if defined(ARDUINO_ARCH_ESP32)
+static volatile int64_t gEchoRiseUs = 0;
+#else
+static volatile uint32_t gEchoRiseUs = 0;
+static volatile bool     gEchoRising = false;
+static volatile uint8_t  gLastEchoLvl = 0;
+#endif
 static volatile uint32_t gEchoDurUs = 0;
 
+#if defined(__AVR__)
+void isr_encoder_left()  { gEncoderLeft  += gDirLeft; }
+void isr_encoder_right() { gEncoderRight += gDirRight; }
+
+ISR(PCINT2_vect) {
+    uint8_t lvl = (PIND & (1 << PD4)) ? 1 : 0;
+    if (lvl == gLastEchoLvl) return;
+    gLastEchoLvl = lvl;
+    uint32_t now = micros();
+    if (lvl) {
+        gEchoRiseUs = now;
+        gEchoRising = true;
+    } else if (gEchoRising) {
+        gEchoDurUs = (uint32_t)(now - gEchoRiseUs);
+        gEchoRising = false;
+    }
+}
+#elif defined(ARDUINO_ARCH_STM32)
+void isr_encoder_left()  { gEncoderLeft  += gDirLeft; }
+void isr_encoder_right() { gEncoderRight += gDirRight; }
+
+void isr_echo() {
+    uint8_t lvl = (uint8_t)digitalRead(TWIN_PIN_ULTRASONIC_ECHO);
+    if (lvl == gLastEchoLvl) return;
+    gLastEchoLvl = lvl;
+    uint32_t now = micros();
+    if (lvl) {
+        gEchoRiseUs = now;
+        gEchoRising = true;
+    } else if (gEchoRising) {
+        gEchoDurUs = (uint32_t)(now - gEchoRiseUs);
+        gEchoRising = false;
+    }
+}
+#else
 void IRAM_ATTR isr_encoder_left() {
     portENTER_CRITICAL_ISR(&gMux);
     gEncoderLeft += gDirLeft;
@@ -37,23 +95,33 @@ void IRAM_ATTR isr_echo() {
     }
     portEXIT_CRITICAL_ISR(&gMux);
 }
+#endif
 
-static void drive_motor(int pinFwd, int pinRev, int8_t pct, volatile int8_t& dirFlag) {
+static void drive_motor(uint8_t pinFwd, uint8_t pinRev, int8_t pct, volatile int8_t& dirFlag) {
     int clamped = constrain((int)pct, -100, 100);
-    uint32_t maxDuty = (1UL << TWIN_PWM_RESOLUTION_BITS) - 1;
-    uint32_t duty = (uint32_t)((abs(clamped) * (int32_t)maxDuty) / 100);
+    uint32_t maxDuty = (1UL << TWIN_PWM_RESOLUTION_BITS) - 1UL;
+    uint32_t duty = ((uint32_t)abs(clamped) * maxDuty) / 100UL;
 
     if (clamped > 0) {
         dirFlag = 1;
-        ledcWrite(pinFwd, duty);
-        ledcWrite(pinRev, 0);
+#if defined(ARDUINO_ARCH_ESP32)
+        ledcWrite(pinFwd, duty); ledcWrite(pinRev, 0);
+#else
+        analogWrite(pinFwd, (int)duty); analogWrite(pinRev, 0);
+#endif
     } else if (clamped < 0) {
         dirFlag = -1;
-        ledcWrite(pinFwd, 0);
-        ledcWrite(pinRev, duty);
+#if defined(ARDUINO_ARCH_ESP32)
+        ledcWrite(pinFwd, 0); ledcWrite(pinRev, duty);
+#else
+        analogWrite(pinFwd, 0); analogWrite(pinRev, (int)duty);
+#endif
     } else {
-        ledcWrite(pinFwd, 0);
-        ledcWrite(pinRev, 0);
+#if defined(ARDUINO_ARCH_ESP32)
+        ledcWrite(pinFwd, 0); ledcWrite(pinRev, 0);
+#else
+        analogWrite(pinFwd, 0); analogWrite(pinRev, 0);
+#endif
     }
 }
 
@@ -73,11 +141,57 @@ void setup() {
 
     pinMode(TWIN_PIN_ULTRASONIC_TRIGGER, OUTPUT);
     digitalWrite(TWIN_PIN_ULTRASONIC_TRIGGER, LOW);
-    pinMode(TWIN_PIN_ULTRASONIC_ECHO, INPUT_PULLDOWN);
 
     pinMode(TWIN_PIN_LINE_LEFT, INPUT);
     pinMode(TWIN_PIN_LINE_MIDDLE, INPUT);
     pinMode(TWIN_PIN_LINE_RIGHT, INPUT);
+
+#if defined(__AVR__)
+    pinMode(TWIN_PIN_ULTRASONIC_ECHO, INPUT);
+    pinMode(TWIN_PIN_BUTTON_ONE, INPUT);
+    pinMode(TWIN_PIN_BUTTON_TWO, INPUT);
+    pinMode(TWIN_PIN_ENCODER_LEFT, INPUT);
+    pinMode(TWIN_PIN_ENCODER_RIGHT, INPUT);
+
+    pinMode(TWIN_PIN_MOTOR_LEFT_FORWARD, OUTPUT);
+    pinMode(TWIN_PIN_MOTOR_LEFT_REVERSE, OUTPUT);
+    pinMode(TWIN_PIN_MOTOR_RIGHT_FORWARD, OUTPUT);
+    pinMode(TWIN_PIN_MOTOR_RIGHT_REVERSE, OUTPUT);
+    analogWrite(TWIN_PIN_MOTOR_LEFT_FORWARD, 0);
+    analogWrite(TWIN_PIN_MOTOR_LEFT_REVERSE, 0);
+    analogWrite(TWIN_PIN_MOTOR_RIGHT_FORWARD, 0);
+    analogWrite(TWIN_PIN_MOTOR_RIGHT_REVERSE, 0);
+
+    attachInterrupt(digitalPinToInterrupt(TWIN_PIN_ENCODER_LEFT), isr_encoder_left, CHANGE);
+    attachInterrupt(digitalPinToInterrupt(TWIN_PIN_ENCODER_RIGHT), isr_encoder_right, CHANGE);
+
+    gLastEchoLvl = (PIND & (1 << PD4)) ? 1 : 0;
+    PCICR  |= (1 << PCIE2);
+    PCMSK2 |= (1 << PCINT20);
+#elif defined(ARDUINO_ARCH_STM32)
+    pinMode(TWIN_PIN_ULTRASONIC_ECHO, INPUT_PULLDOWN);
+    pinMode(TWIN_PIN_BUTTON_ONE, INPUT_PULLDOWN);
+    pinMode(TWIN_PIN_BUTTON_TWO, INPUT_PULLDOWN);
+    pinMode(TWIN_PIN_ENCODER_LEFT, INPUT_PULLDOWN);
+    pinMode(TWIN_PIN_ENCODER_RIGHT, INPUT_PULLDOWN);
+
+    analogWriteFrequency(TWIN_PWM_FREQUENCY_HZ);
+    analogWriteResolution(TWIN_PWM_RESOLUTION_BITS);
+    pinMode(TWIN_PIN_MOTOR_LEFT_FORWARD, OUTPUT);
+    pinMode(TWIN_PIN_MOTOR_LEFT_REVERSE, OUTPUT);
+    pinMode(TWIN_PIN_MOTOR_RIGHT_FORWARD, OUTPUT);
+    pinMode(TWIN_PIN_MOTOR_RIGHT_REVERSE, OUTPUT);
+    analogWrite(TWIN_PIN_MOTOR_LEFT_FORWARD, 0);
+    analogWrite(TWIN_PIN_MOTOR_LEFT_REVERSE, 0);
+    analogWrite(TWIN_PIN_MOTOR_RIGHT_FORWARD, 0);
+    analogWrite(TWIN_PIN_MOTOR_RIGHT_REVERSE, 0);
+
+    gLastEchoLvl = (uint8_t)digitalRead(TWIN_PIN_ULTRASONIC_ECHO);
+    attachInterrupt(digitalPinToInterrupt(TWIN_PIN_ENCODER_LEFT), isr_encoder_left, CHANGE);
+    attachInterrupt(digitalPinToInterrupt(TWIN_PIN_ENCODER_RIGHT), isr_encoder_right, CHANGE);
+    attachInterrupt(digitalPinToInterrupt(TWIN_PIN_ULTRASONIC_ECHO), isr_echo, CHANGE);
+#else
+    pinMode(TWIN_PIN_ULTRASONIC_ECHO, INPUT_PULLDOWN);
     pinMode(TWIN_PIN_BUTTON_ONE, INPUT_PULLDOWN);
     pinMode(TWIN_PIN_BUTTON_TWO, INPUT_PULLDOWN);
     pinMode(TWIN_PIN_ENCODER_LEFT, INPUT_PULLDOWN);
@@ -91,6 +205,7 @@ void setup() {
     attachInterrupt(TWIN_PIN_ENCODER_LEFT, isr_encoder_left, CHANGE);
     attachInterrupt(TWIN_PIN_ENCODER_RIGHT, isr_encoder_right, CHANGE);
     attachInterrupt(TWIN_PIN_ULTRASONIC_ECHO, isr_echo, CHANGE);
+#endif
 
     serial_register_begin("TWIN_DEVICE", 115200);
 }
@@ -118,9 +233,13 @@ void loop() {
         int8_t  cmdR  = (int8_t)(cmd & 0xFF);
 
         if (magic == 0x0F) {
-            portENTER_CRITICAL(&gMux);
-            gEncoderLeft = 0; gEncoderRight = 0;
-            portEXIT_CRITICAL(&gMux);
+#if defined(__AVR__)
+            noInterrupts(); gEncoderLeft = 0; gEncoderRight = 0; interrupts();
+#elif defined(ARDUINO_ARCH_STM32)
+            uint32_t pm = _stm32_critical_enter(); gEncoderLeft = 0; gEncoderRight = 0; _stm32_critical_exit(pm);
+#else
+            portENTER_CRITICAL(&gMux); gEncoderLeft = 0; gEncoderRight = 0; portEXIT_CRITICAL(&gMux);
+#endif
             gPrevEncoderLeft = 0; gPrevEncoderRight = 0;
             gPosX = 0.0f; gPosY = 0.0f; gTheta = 0.0f;
             *COMMAND_WORD = (cmd & 0x0FFFFFFFUL) | 0x10000000UL;
@@ -134,9 +253,13 @@ void loop() {
 
         int32_t eL, eR;
         uint32_t echoDur;
-        portENTER_CRITICAL(&gMux);
-        eL = gEncoderLeft; eR = gEncoderRight; echoDur = gEchoDurUs;
-        portEXIT_CRITICAL(&gMux);
+#if defined(__AVR__)
+        noInterrupts(); eL = gEncoderLeft; eR = gEncoderRight; echoDur = gEchoDurUs; interrupts();
+#elif defined(ARDUINO_ARCH_STM32)
+        uint32_t pm = _stm32_critical_enter(); eL = gEncoderLeft; eR = gEncoderRight; echoDur = gEchoDurUs; _stm32_critical_exit(pm);
+#else
+        portENTER_CRITICAL(&gMux); eL = gEncoderLeft; eR = gEncoderRight; echoDur = gEchoDurUs; portEXIT_CRITICAL(&gMux);
+#endif
 
         uint16_t usMm = (uint16_t)((echoDur * 343UL) / 2000UL);
         if (usMm == 0 || usMm > 3000) usMm = 3000;
@@ -148,8 +271,7 @@ void loop() {
 
         int8_t outL = 0, outR = 0;
         if (mode == 1) {
-            outL = cmdL;
-            outR = cmdR;
+            outL = cmdL; outR = cmdR;
         } else if (mode == 2) {
             if (usMm > 20 && usMm < 150) {
                 outL = 0; outR = 0;
@@ -170,8 +292,7 @@ void loop() {
         float mPerTick = (3.1415926f * (TWIN_WHEEL_DIAMETER_MM / 1000.0f)) / (float)TWIN_TICKS_PER_REV;
         float dL = (float)(eL - gPrevEncoderLeft) * mPerTick;
         float dR = (float)(eR - gPrevEncoderRight) * mPerTick;
-        gPrevEncoderLeft = eL;
-        gPrevEncoderRight = eR;
+        gPrevEncoderLeft = eL; gPrevEncoderRight = eR;
 
         float dC = 0.5f * (dL + dR);
         float dTh = (dR - dL) / (TWIN_WHEEL_BASE_MM / 1000.0f);

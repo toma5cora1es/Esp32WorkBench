@@ -1,4 +1,8 @@
 #pragma once
+#if !defined(ARDUINO_ARCH_ESP32)
+#error "wifi_register.h requires an ESP32 target."
+#endif
+
 #include <Arduino.h>
 #include <WiFi.h>
 #include <stdint.h>
@@ -49,7 +53,7 @@ inline void _wifi_execute_command(WiFiClient& client, char* line) {
     int outLen = 0;
 
     if (strcmp(line, "STATUS") == 0) {
-        outLen = snprintf(outBuf, sizeof(outBuf), "ESP32_READY %s IP=%s\n",
+        outLen = snprintf(outBuf, sizeof(outBuf), "WORKBENCH_READY %s ARCH=ESP32 IP=%s\n",
             _wifi_node_tag, WiFi.softAPIP().toString().c_str());
         client.write((const uint8_t*)outBuf, outLen);
         return;

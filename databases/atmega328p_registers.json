@@ -1,0 +1,253 @@
+{
+  "derivative": "ATMEGA328P",
+  "registers": {
+    "PINB": {
+      "address": "0x00000023",
+      "bitfields": {
+        "PINB0": { "offset": 0, "width": 1, "access": "RW" },
+        "PINB1": { "offset": 1, "width": 1, "access": "RW" },
+        "PINB2": { "offset": 2, "width": 1, "access": "RW" },
+        "PINB3": { "offset": 3, "width": 1, "access": "RW" },
+        "PINB4": { "offset": 4, "width": 1, "access": "RW" },
+        "PINB5": { "offset": 5, "width": 1, "access": "RW" },
+        "PINB6": { "offset": 6, "width": 1, "access": "RW" },
+        "PINB7": { "offset": 7, "width": 1, "access": "RW" }
+      }
+    },
+    "DDRB": {
+      "address": "0x00000024",
+      "bitfields": {
+        "DDB0": { "offset": 0, "width": 1, "access": "RW" },
+        "DDB1": { "offset": 1, "width": 1, "access": "RW" },
+        "DDB2": { "offset": 2, "width": 1, "access": "RW" },
+        "DDB3": { "offset": 3, "width": 1, "access": "RW" },
+        "DDB4": { "offset": 4, "width": 1, "access": "RW" },
+        "DDB5": { "offset": 5, "width": 1, "access": "RW" },
+        "DDB6": { "offset": 6, "width": 1, "access": "RW" },
+        "DDB7": { "offset": 7, "width": 1, "access": "RW" }
+      }
+    },
+    "PORTB": {
+      "address": "0x00000025",
+      "bitfields": {
+        "PB0": { "offset": 0, "width": 1, "access": "RW" },
+        "PB1": { "offset": 1, "width": 1, "access": "RW" },
+        "PB2": { "offset": 2, "width": 1, "access": "RW" },
+        "PB3": { "offset": 3, "width": 1, "access": "RW" },
+        "PB4": { "offset": 4, "width": 1, "access": "RW" },
+        "PB5": { "offset": 5, "width": 1, "access": "RW" },
+        "PB6": { "offset": 6, "width": 1, "access": "RW" },
+        "PB7": { "offset": 7, "width": 1, "access": "RW" }
+      }
+    },
+    "PINC": {
+      "address": "0x00000026",
+      "bitfields": {
+        "PINC0": { "offset": 0, "width": 1, "access": "RW" },
+        "PINC1": { "offset": 1, "width": 1, "access": "RW" },
+        "PINC2": { "offset": 2, "width": 1, "access": "RW" },
+        "PINC3": { "offset": 3, "width": 1, "access": "RW" },
+        "PINC4": { "offset": 4, "width": 1, "access": "RW" },
+        "PINC5": { "offset": 5, "width": 1, "access": "RW" },
+        "PINC6": { "offset": 6, "width": 1, "access": "RW" }
+      }
+    },
+    "DDRC": {
+      "address": "0x00000027",
+      "bitfields": {
+        "DDC0": { "offset": 0, "width": 1, "access": "RW" },
+        "DDC1": { "offset": 1, "width": 1, "access": "RW" },
+        "DDC2": { "offset": 2, "width": 1, "access": "RW" },
+        "DDC3": { "offset": 3, "width": 1, "access": "RW" },
+        "DDC4": { "offset": 4, "width": 1, "access": "RW" },
+        "DDC5": { "offset": 5, "width": 1, "access": "RW" },
+        "DDC6": { "offset": 6, "width": 1, "access": "RW" }
+      }
+    },
+    "PORTC": {
+      "address": "0x00000028",
+      "bitfields": {
+        "PC0": { "offset": 0, "width": 1, "access": "RW" },
+        "PC1": { "offset": 1, "width": 1, "access": "RW" },
+        "PC2": { "offset": 2, "width": 1, "access": "RW" },
+        "PC3": { "offset": 3, "width": 1, "access": "RW" },
+        "PC4": { "offset": 4, "width": 1, "access": "RW" },
+        "PC5": { "offset": 5, "width": 1, "access": "RW" },
+        "PC6": { "offset": 6, "width": 1, "access": "RW" }
+      }
+    },
+    "PIND": {
+      "address": "0x00000029",
+      "bitfields": {
+        "PIND0": { "offset": 0, "width": 1, "access": "RW" },
+        "PIND1": { "offset": 1, "width": 1, "access": "RW" },
+        "PIND2": { "offset": 2, "width": 1, "access": "RW" },
+        "PIND3": { "offset": 3, "width": 1, "access": "RW" },
+        "PIND4": { "offset": 4, "width": 1, "access": "RW" },
+        "PIND5": { "offset": 5, "width": 1, "access": "RW" },
+        "PIND6": { "offset": 6, "width": 1, "access": "RW" },
+        "PIND7": { "offset": 7, "width": 1, "access": "RW" }
+      }
+    },
+    "DDRD": {
+      "address": "0x0000002A",
+      "bitfields": {
+        "DDD0": { "offset": 0, "width": 1, "access": "RW" },
+        "DDD1": { "offset": 1, "width": 1, "access": "RW" },
+        "DDD2": { "offset": 2, "width": 1, "access": "RW" },
+        "DDD3": { "offset": 3, "width": 1, "access": "RW" },
+        "DDD4": { "offset": 4, "width": 1, "access": "RW" },
+        "DDD5": { "offset": 5, "width": 1, "access": "RW" },
+        "DDD6": { "offset": 6, "width": 1, "access": "RW" },
+        "DDD7": { "offset": 7, "width": 1, "access": "RW" }
+      }
+    },
+    "PORTD": {
+      "address": "0x0000002B",
+      "bitfields": {
+        "PD0": { "offset": 0, "width": 1, "access": "RW" },
+        "PD1": { "offset": 1, "width": 1, "access": "RW" },
+        "PD2": { "offset": 2, "width": 1, "access": "RW" },
+        "PD3": { "offset": 3, "width": 1, "access": "RW" },
+        "PD4": { "offset": 4, "width": 1, "access": "RW" },
+        "PD5": { "offset": 5, "width": 1, "access": "RW" },
+        "PD6": { "offset": 6, "width": 1, "access": "RW" },
+        "PD7": { "offset": 7, "width": 1, "access": "RW" }
+      }
+    },
+    "TIFR0": { "address": "0x00000035", "bitfields": {} },
+    "TIFR1": { "address": "0x00000036", "bitfields": {} },
+    "TIFR2": { "address": "0x00000037", "bitfields": {} },
+    "PCIFR": { "address": "0x0000003B", "bitfields": {} },
+    "EIFR": { "address": "0x0000003C", "bitfields": {} },
+    "EIMSK": {
+      "address": "0x0000003D",
+      "bitfields": {
+        "INT0": { "offset": 0, "width": 1, "access": "RW" },
+        "INT1": { "offset": 1, "width": 1, "access": "RW" }
+      }
+    },
+    "TCCR0A": {
+      "address": "0x00000044",
+      "bitfields": {
+        "WGM0": { "offset": 0, "width": 2, "access": "RW" },
+        "COM0B": { "offset": 4, "width": 2, "access": "RW" },
+        "COM0A": { "offset": 6, "width": 2, "access": "RW" }
+      }
+    },
+    "TCCR0B": {
+      "address": "0x00000045",
+      "bitfields": {
+        "CS0": { "offset": 0, "width": 3, "access": "RW" },
+        "WGM02": { "offset": 3, "width": 1, "access": "RW" }
+      }
+    },
+    "TCNT0": { "address": "0x00000046", "bitfields": {} },
+    "OCR0A": { "address": "0x00000047", "bitfields": {} },
+    "OCR0B": { "address": "0x00000048", "bitfields": {} },
+    "SPCR": {
+      "address": "0x0000004C",
+      "bitfields": {
+        "SPR": { "offset": 0, "width": 2, "access": "RW" },
+        "CPHA": { "offset": 2, "width": 1, "access": "RW" },
+        "CPOL": { "offset": 3, "width": 1, "access": "RW" },
+        "MSTR": { "offset": 4, "width": 1, "access": "RW" },
+        "DORD": { "offset": 5, "width": 1, "access": "RW" },
+        "SPE": { "offset": 6, "width": 1, "access": "RW" },
+        "SPIE": { "offset": 7, "width": 1, "access": "RW" }
+      }
+    },
+    "SPSR": { "address": "0x0000004D", "bitfields": {} },
+    "SPDR": { "address": "0x0000004E", "bitfields": {} },
+    "SMCR": { "address": "0x00000053", "bitfields": {} },
+    "MCUSR": { "address": "0x00000054", "bitfields": {} },
+    "MCUCR": { "address": "0x00000055", "bitfields": {} },
+    "SREG": {
+      "address": "0x0000005F",
+      "bitfields": {
+        "C": { "offset": 0, "width": 1, "access": "RW" },
+        "Z": { "offset": 1, "width": 1, "access": "RW" },
+        "N": { "offset": 2, "width": 1, "access": "RW" },
+        "V": { "offset": 3, "width": 1, "access": "RW" },
+        "S": { "offset": 4, "width": 1, "access": "RW" },
+        "H": { "offset": 5, "width": 1, "access": "RW" },
+        "T": { "offset": 6, "width": 1, "access": "RW" },
+        "I": { "offset": 7, "width": 1, "access": "RW" }
+      }
+    },
+    "WDTCSR": { "address": "0x00000060", "bitfields": {} },
+    "CLKPR": { "address": "0x00000061", "bitfields": {} },
+    "PRR": { "address": "0x00000064", "bitfields": {} },
+    "OSCCAL": { "address": "0x00000066", "bitfields": {} },
+    "PCICR": { "address": "0x00000068", "bitfields": {} },
+    "EICRA": { "address": "0x00000069", "bitfields": {} },
+    "PCMSK0": { "address": "0x0000006B", "bitfields": {} },
+    "PCMSK1": { "address": "0x0000006C", "bitfields": {} },
+    "PCMSK2": { "address": "0x0000006D", "bitfields": {} },
+    "TIMSK0": { "address": "0x0000006E", "bitfields": {} },
+    "TIMSK1": { "address": "0x0000006F", "bitfields": {} },
+    "TIMSK2": { "address": "0x00000070", "bitfields": {} },
+    "ADCL": { "address": "0x00000078", "bitfields": {} },
+    "ADCH": { "address": "0x00000079", "bitfields": {} },
+    "ADCSRA": {
+      "address": "0x0000007A",
+      "bitfields": {
+        "ADPS": { "offset": 0, "width": 3, "access": "RW" },
+        "ADIE": { "offset": 3, "width": 1, "access": "RW" },
+        "ADIF": { "offset": 4, "width": 1, "access": "RW" },
+        "ADATE": { "offset": 5, "width": 1, "access": "RW" },
+        "ADSC": { "offset": 6, "width": 1, "access": "RW" },
+        "ADEN": { "offset": 7, "width": 1, "access": "RW" }
+      }
+    },
+    "ADCSRB": { "address": "0x0000007B", "bitfields": {} },
+    "ADMUX": {
+      "address": "0x0000007C",
+      "bitfields": {
+        "MUX": { "offset": 0, "width": 4, "access": "RW" },
+        "ADLAR": { "offset": 5, "width": 1, "access": "RW" },
+        "REFS": { "offset": 6, "width": 2, "access": "RW" }
+      }
+    },
+    "DIDR0": { "address": "0x0000007E", "bitfields": {} },
+    "TCCR1A": { "address": "0x00000080", "bitfields": {} },
+    "TCCR1B": { "address": "0x00000081", "bitfields": {} },
+    "TCCR1C": { "address": "0x00000082", "bitfields": {} },
+    "TCNT1L": { "address": "0x00000084", "bitfields": {} },
+    "TCNT1H": { "address": "0x00000085", "bitfields": {} },
+    "ICR1L": { "address": "0x00000086", "bitfields": {} },
+    "ICR1H": { "address": "0x00000087", "bitfields": {} },
+    "OCR1AL": { "address": "0x00000088", "bitfields": {} },
+    "OCR1AH": { "address": "0x00000089", "bitfields": {} },
+    "OCR1BL": { "address": "0x0000008A", "bitfields": {} },
+    "OCR1BH": { "address": "0x0000008B", "bitfields": {} },
+    "TCCR2A": { "address": "0x000000B0", "bitfields": {} },
+    "TCCR2B": { "address": "0x000000B1", "bitfields": {} },
+    "TCNT2": { "address": "0x000000B2", "bitfields": {} },
+    "OCR2A": { "address": "0x000000B3", "bitfields": {} },
+    "OCR2B": { "address": "0x000000B4", "bitfields": {} },
+    "TWBR": { "address": "0x000000B8", "bitfields": {} },
+    "TWSR": { "address": "0x000000B9", "bitfields": {} },
+    "TWAR": { "address": "0x000000BA", "bitfields": {} },
+    "TWDR": { "address": "0x000000BB", "bitfields": {} },
+    "TWCR": { "address": "0x000000BC", "bitfields": {} },
+    "UCSR0A": {
+      "address": "0x000000C0",
+      "bitfields": {
+        "MPCM0": { "offset": 0, "width": 1, "access": "RW" },
+        "U2X0": { "offset": 1, "width": 1, "access": "RW" },
+        "UPE0": { "offset": 2, "width": 1, "access": "R" },
+        "DOR0": { "offset": 3, "width": 1, "access": "R" },
+        "FE0": { "offset": 4, "width": 1, "access": "R" },
+        "UDRE0": { "offset": 5, "width": 1, "access": "R" },
+        "TXC0": { "offset": 6, "width": 1, "access": "RW" },
+        "RXC0": { "offset": 7, "width": 1, "access": "R" }
+      }
+    },
+    "UCSR0B": { "address": "0x000000C1", "bitfields": {} },
+    "UCSR0C": { "address": "0x000000C2", "bitfields": {} },
+    "UBRR0L": { "address": "0x000000C4", "bitfields": {} },
+    "UBRR0H": { "address": "0x000000C5", "bitfields": {} },
+    "UDR0": { "address": "0x000000C6", "bitfields": {} }
+  }
+}
