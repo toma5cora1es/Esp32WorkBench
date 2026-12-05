@@ -8,19 +8,19 @@ The workbench tooling (`core/`, `firmware/`, `databases/`) is kept separate from
 
 ```text
 Esp32_Workbench/
-├── init_workbench.m             # Adds core/ to the MATLAB path and configures logging
+├── initialize_workbench.m       # Adds core/ to the MATLAB path and configures logging
 ├── test_workbench.m             # Offline test suite (core boundaries, build parser, experiment helpers)
-├── core/                        # Generic MATLAB modules (serial, register I/O, SFR lookup, build/flash)
+├── core/                        # Generic MATLAB modules (serial_link, registers, register_map, builder, ...)
 │   └── README.md
 ├── databases/
-│   └── esp32_sfr.json           # ESP32-D0WD-V3 peripheral register and bitfield table
+│   └── esp32_registers.json     # ESP32-D0WD-V3 peripheral register and bitfield table
 ├── firmware/                    # Reusable ESP32 C++ transport headers and starter sketches
 │   ├── README.md
-│   ├── lib/                     # wb_serial_reg, wb_espnow_link, wb_wifi_reg
-│   └── templates/               # blank.ino, serial_reg_node.ino
+│   ├── libraries/               # serial_register, esp_now_link, wifi_register
+│   └── templates/               # blink.ino, serial_register_node.ino
 └── experiments/                 # Self-contained hardware setups built on top of core/
-    ├── classroom_agv/           # Green-AGV Rev 5.2a 2D room mapper (CUAS Starting Project WS2026)
-    └── digital_twin/            # Two-ESP32 hardware-in-the-loop simulator (DUT + SIM)
+    ├── classroom_vehicle/       # Green-AGV Rev 5.2a 2D room mapper (CUAS Starting Project WS2026)
+    └── digital_twin/            # Two-ESP32 hardware-in-the-loop simulator (Device + Simulator)
 ```
 
 ## Prerequisites
@@ -33,29 +33,29 @@ Esp32_Workbench/
 Initialize the workbench and run the offline checks:
 
 ```matlab
-init_workbench;
+initialize_workbench;
 test_workbench;
 ```
 
 Flash the minimal serial register node and inspect registers from MATLAB:
 
 ```matlab
-esp32_cli('scan');
-esp32_cli('flash', 'firmware/templates/serial_reg_node.ino', 'COM8');
-esp32_cli('connect', 'COM8', 115200);
+command_line('scan');
+command_line('flash', 'firmware/templates/serial_register_node.ino', 'COM8');
+command_line('connect', 'COM8', 115200);
 
-esp32_cli('status');
-esp32_cli('sfr', 'GPIO_OUT_REG');
-esp32_cli('read', 'GPIO_OUT_REG');
-esp32_cli('write', 0x50001800u32, 0x12345678u32);
-esp32_cli('dump',  0x50001800u32, 4);
+command_line('status');
+command_line('registers', 'GPIO_OUT_REG');
+command_line('read', 'GPIO_OUT_REG');
+command_line('write', 0x50001800u32, 0x12345678u32);
+command_line('dump',  0x50001800u32, 4);
 
-esp32_cli('disconnect', 'all');
+command_line('disconnect', 'all');
 ```
 
 ## Register Protocol
 
-Nodes using `wb_serial_reg.h` (USB UART) or `wb_wifi_reg.h` (SoftAP TCP) expose the same line-oriented ASCII protocol (`\n` terminated):
+Nodes using `serial_register.h` (USB UART) or `wifi_register.h` (SoftAP TCP) expose the same line-oriented ASCII protocol (`\n` terminated):
 
 | Command | Action on ESP32 | Response |
 |---|---|---|
@@ -66,7 +66,7 @@ Nodes using `wb_serial_reg.h` (USB UART) or `wb_wifi_reg.h` (SoftAP TCP) expose 
 
 ## Documentation
 
-- [core/README.md](core/README.md) — MATLAB modules (`esp32_cli`, `wb_build`, `wb_cfg`, `wb_log`, `wb_paths`, `wb_reg`, `wb_serial`, `wb_sfr`).
-- [firmware/README.md](firmware/README.md) — Header-only C++ libraries (`wb_serial_reg`, `wb_espnow_link`, `wb_wifi_reg`) and starter sketches.
-- [experiments/classroom_agv/README.md](experiments/classroom_agv/README.md) — Green-AGV Rev 5.2a firmware, pinout, jumpers, register map, and MATLAB UI.
-- [experiments/digital_twin/README.md](experiments/digital_twin/README.md) — Two-board DUT/SIM hardware-in-the-loop setup.
+- [core/README.md](core/README.md) — MATLAB modules (`command_line`, `builder`, `configuration`, `logger`, `paths`, `registers`, `serial_link`, `register_map`).
+- [firmware/README.md](firmware/README.md) — Header-only C++ libraries (`serial_register`, `esp_now_link`, `wifi_register`) and starter sketches.
+- [experiments/classroom_vehicle/README.md](experiments/classroom_vehicle/README.md) — Green-AGV Rev 5.2a firmware, pinout, jumpers, register map, and MATLAB UI.
+- [experiments/digital_twin/README.md](experiments/digital_twin/README.md) — Two-board Device/Simulator hardware-in-the-loop setup.
