@@ -1,4 +1,4 @@
-// On-board Green-AGV robot node: executes commands arriving via ESP-NOW or direct USB serial.
+// On-board Green-AGV robot node: executes plain-variable commands arriving via ESP-NOW or direct USB serial.
 #include <stdio.h>
 #include <serial_register.h>
 #include <esp_now_link.h>
@@ -15,7 +15,13 @@ static char     gNodeTag[48];
 
 static void on_master_cmd(const EspNowPacket& packet, const uint8_t* sourceMac) {
     (void)sourceMac;
-    *VEHICLE_REG_COMMAND = packet.commandWord;
+    if (packet.commandWords[0] == 1) {
+        VEHICLE_MAILBOX->resetFlag = 1;
+    }
+    VEHICLE_MAILBOX->commandMode     = packet.commandWords[1];
+    VEHICLE_MAILBOX->commandLeftPct  = packet.commandWords[2];
+    VEHICLE_MAILBOX->commandRightPct = packet.commandWords[3];
+
     gLastCmdMs = millis();
     gLinkSeen = true;
     gPendingEchoUs = packet.echoTransmitUs;
@@ -26,10 +32,22 @@ static void on_master_cmd(const EspNowPacket& packet, const uint8_t* sourceMac) 
 
 static void send_telemetry_reply(int64_t echoUs) {
     EspNowPacket rep = {};
-    rep.sequenceNumber = gPendingSeq;
-    rep.commandWord = *VEHICLE_REG_COMMAND;
-    for (int i = 0; i < 4; i++) rep.telemetryWords[i] = VEHICLE_REG_TELEMETRY[i];
-    rep.echoTransmitUs = echoUs;
+    rep.sequenceNumber    = gPendingSeq;
+    rep.commandWords[0]   = VEHICLE_MAILBOX->resetFlag;
+    rep.commandWords[1]   = VEHICLE_MAILBOX->commandMode;
+    rep.commandWords[2]   = VEHICLE_MAILBOX->commandLeftPct;
+    rep.commandWords[3]   = VEHICLE_MAILBOX->commandRightPct;
+    rep.telemetryWords[0] = VEHICLE_MAILBOX->encoderLeft;
+    rep.telemetryWords[1] = VEHICLE_MAILBOX->encoderRight;
+    rep.telemetryWords[2] = VEHICLE_MAILBOX->ultrasonicMm;
+    rep.telemetryWords[3] = VEHICLE_MAILBOX->fsmState;
+    rep.telemetryWords[4] = VEHICLE_MAILBOX->posXMm;
+    rep.telemetryWords[5] = VEHICLE_MAILBOX->posYMm;
+    rep.telemetryWords[6] = VEHICLE_MAILBOX->thetaMrad;
+    rep.telemetryWords[7] = VEHICLE_MAILBOX->velocityMms;
+    rep.telemetryWords[8] = VEHICLE_MAILBOX->buttonOne;
+    rep.telemetryWords[9] = VEHICLE_MAILBOX->buttonTwo;
+    rep.echoTransmitUs    = echoUs;
     esp_now_link_send(rep);
 }
 

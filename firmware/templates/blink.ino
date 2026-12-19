@@ -8,5 +8,5 @@ void setup() {
 
 void loop() {
     digitalWrite(2, !digitalRead(2));
-    delay(500);
+    delay(100);
 }

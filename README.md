@@ -19,7 +19,7 @@ Esp32_Workbench/
 │   ├── libraries/               # serial_register, esp_now_link, wifi_register
 │   └── templates/               # blink.ino, serial_register_node.ino
 └── experiments/                 # Self-contained hardware setups built on top of core/
-    ├── classroom_vehicle/       # Green-AGV Rev 5.2a 2D room mapper (CUAS Starting Project WS2026)
+    ├── classroom_vehicle/       # Green-AGV Rev 5.2a 2D room mapper (custom C++ firmware)
     └── digital_twin/            # Two-ESP32 hardware-in-the-loop simulator (Device + Simulator)
 ```
 

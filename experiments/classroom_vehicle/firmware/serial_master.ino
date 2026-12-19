@@ -13,7 +13,7 @@ void loop() {
     uint32_t lastWr = serial_register_last_write_ms();
     // 9999 ms sentinel indicates no host command has arrived yet.
     uint32_t ageMs = (lastWr == 0) ? 9999UL : (nowMs - lastWr);
-    *VEHICLE_REG_AGE = ageMs;
+    VEHICLE_MAILBOX->linkAgeMs = ageMs;
     uint8_t st = STATE_IDLE_SAFE;
     vehicle_hardware_step(nowMs, lastWr > 0, ageMs, st);
 }

@@ -5,11 +5,11 @@
 #include <esp_wifi.h>
 #include <string.h>
 
-// Packed wire frame (32 bytes exact) so sender and receiver share an identical layout.
+// Packed wire frame (68 bytes, well under ESP-NOW's 250-byte limit) carrying plain 32-bit fields.
 struct __attribute__((packed)) EspNowPacket {
     uint32_t sequenceNumber;
-    uint32_t commandWord;
-    uint32_t telemetryWords[4];
+    int32_t  commandWords[4];
+    int32_t  telemetryWords[10];
     int64_t  echoTransmitUs;
 };
 

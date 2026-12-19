@@ -7,7 +7,7 @@ Written for **ESP32-WROOM-32** with **Arduino-ESP32 Core 3.x (ESP-IDF 5.x)**.
 ## Libraries (`firmware/libraries/`)
 
 - [libraries/serial_register/serial_register.h](libraries/serial_register/serial_register.h) — Non-blocking USB UART register server (`STATUS`, `R`, `W`, `D`), `mailbox_pointer(idx)`, and `serial_register_last_write_ms()`.
-- [libraries/esp_now_link/esp_now_link.h](libraries/esp_now_link/esp_now_link.h) — ESP-NOW 32-byte `EspNowPacket` peer link using Core 3.x callback signatures.
+- [libraries/esp_now_link/esp_now_link.h](libraries/esp_now_link/esp_now_link.h) — ESP-NOW 68-byte plain-integer `EspNowPacket` peer link using Core 3.x callback signatures.
 - [libraries/wifi_register/wifi_register.h](libraries/wifi_register/wifi_register.h) — SoftAP TCP (`192.168.4.1`) register server exposing `STATUS`, `R`, `W`, `D`.
 
 ## Starter Templates (`firmware/templates/`)

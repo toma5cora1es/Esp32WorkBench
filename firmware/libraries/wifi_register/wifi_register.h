@@ -77,12 +77,32 @@ inline void _wifi_execute_command(WiFiClient& client, char* line) {
     }
 
     if ((line[0] == 'W' || line[0] == 'w') && line[1] == ' ') {
-        char* endPointer = nullptr;
-        uint32_t address = (uint32_t)strtoul(line + 2, &endPointer, 16);
-        uint32_t value = (uint32_t)strtoul(endPointer, nullptr, 16);
-        _wifi_reg_write32(address, value);
+        char* cursor = nullptr;
+        uint32_t address = (uint32_t)strtoul(line + 2, &cursor, 16);
+        int written = 0;
+        while (cursor != nullptr && written < 16) {
+            while (*cursor == ' ' || *cursor == '\t') {
+                cursor++;
+            }
+            if (*cursor == '\0') {
+                break;
+            }
+            char* nextCursor = nullptr;
+            uint32_t value = (uint32_t)strtoul(cursor, &nextCursor, 16);
+            if (nextCursor == cursor) {
+                break;
+            }
+            _wifi_reg_write32(address + (uint32_t)(written * 4), value);
+            cursor = nextCursor;
+            written++;
+        }
         _wifi_last_write_ms = millis();
-        outLen = snprintf(outBuf, sizeof(outBuf), "%08X\n", (unsigned int)_wifi_reg_read32(address));
+        for (int i = 0; i < written && outLen < (int)sizeof(outBuf) - 12; i++) {
+            uint32_t value = _wifi_reg_read32(address + (uint32_t)(i * 4));
+            outLen += snprintf(outBuf + outLen, sizeof(outBuf) - outLen,
+                (i > 0) ? " %08X" : "%08X", (unsigned int)value);
+        }
+        outBuf[outLen++] = '\n';
         client.write((const uint8_t*)outBuf, outLen);
         return;
     }

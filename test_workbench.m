@@ -61,18 +61,17 @@ function test_workbench()
     assert(isfile(fullfile(wsPaths.libraries, 'wifi_register', 'library.properties')));
     assert(isfile(fullfile(wsPaths.libraries, 'esp_now_link', 'library.properties')));
 
-    % 6. Isolated classroom_vehicle/interface codec & report math
+    % 6. Isolated classroom_vehicle/interface plain-word codec & report math
     addpath(fullfile(wsPaths.root, 'experiments', 'classroom_vehicle', 'interface'));
-    assert(vehicle_bus('pack', 15, 2, 5, -45, 45) == 0xF205D32Du32);
-    tWords = uint32([ ...
-        bitor(bitshift(uint32(typecast(int16(-12), 'uint16')), 16), uint32(34)), ...
-        bitor(bitshift(uint32(420), 16), bitor(bitshift(uint32(0x2D), 8), uint32(4))), ...
-        bitor(bitshift(uint32(typecast(int16(-150), 'uint16')), 16), uint32(250)), ...
-        bitor(bitshift(uint32(typecast(int16(-1571), 'uint16')), 16), uint32(typecast(int16(-80), 'uint16')))]);
+    packed = vehicle_bus('pack', 1, 2, -45, 45);
+    assert(isequal(packed, int32([1, 2, -45, 45])));
+    tWords = typecast(int32([-12, 34, 420, 4, -150, 250, -1571, -80, 1, 0]), 'uint32');
     d = vehicle_bus('decode', tWords);
-    assert(d.encL == -12 && d.encR == 34 && d.us_mm == 420 && d.fsm == 4 && d.buzzerOn == 1 && d.vel_mms == -80);
+    assert(d.encL == -12 && d.encR == 34 && d.us_mm == 420 && d.fsm == 4 && ...
+        d.x_mm == -150 && d.y_mm == 250 && abs(d.theta_rad - (-1.571)) < 1e-6 && ...
+        d.vel_mms == -80 && d.t1 == 1 && d.t2 == 0);
 
-    rows = [0 0 0 0 0 0 800 1 0 0 0 20 2.4 15 0; 1 30 40 -175 100 100 600 2 45 45 200 30 2.6 18 0];
+    rows = [0 0 0 0 0 0 800 1 0 0 0 20 2.4 15; 1 30 40 -175 100 100 600 2 45 45 200 30 2.6 18];
     s = run_report('compute', rows, [0 0; 0.3 0.4], [0.8 0], -0.5:0.5:2, -0.5:0.5:2, zeros(6), [0 0 175], 1, 0);
     assert(abs(s.posErrCm - 50.0) < 1e-6 && abs(s.headingErrDeg - 10.0) < 1e-6 && abs(s.pathLenCm - 50.0) < 1e-6);
 

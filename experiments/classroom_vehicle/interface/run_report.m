@@ -37,7 +37,7 @@ function out = run_report(action, varargin)
             save(matPath, 'summary');
 
             hdr = {'t_s','x_cm','y_cm','theta_deg','encL','encR','us_mm','fsm', ...
-                   'cmdL','cmdR','vel_mms','loopRtt_ms','airRtt_ms','linkAge_ms','buzzerOn'};
+                   'cmdL','cmdR','vel_mms','loopRtt_ms','airRtt_ms','linkAge_ms'};
             writetable(array2table(summary.logRows, 'VariableNames', hdr), csvPath);
             if ~isempty(summary.hits)
                 writetable(array2table(summary.hits * 100.0, 'VariableNames', {'wall_x_cm','wall_y_cm'}), ...

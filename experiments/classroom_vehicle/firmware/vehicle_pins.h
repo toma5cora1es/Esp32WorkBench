@@ -23,26 +23,14 @@
 #define VEHICLE_PIN_ULTRASONIC_TRIGGER    26
 #define VEHICLE_PIN_ULTRASONIC_ECHO       27
 
-// Floor sensors & buttons. GPIO34/GPIO35 are input-only with no internal pull-up/pull-down.
-#define VEHICLE_PIN_LINE_LEFT             34
-#define VEHICLE_PIN_LINE_MIDDLE           32
-#define VEHICLE_PIN_LINE_RIGHT            35
+// Push-buttons T1 (clear watchdog fault) and T2 (hardware E-Stop, Mainboard JP5 1-2).
 #define VEHICLE_PIN_BUTTON_ONE            5
 #define VEHICLE_PIN_BUTTON_TWO            15
-
-// Status LEDs: Front White = D25/D33, Rear Red = D14(Main JP4 1-2)/D23.
-#define VEHICLE_PIN_LED_FRONT_LEFT        25
-#define VEHICLE_PIN_LED_FRONT_RIGHT       33
-#define VEHICLE_PIN_LED_REAR_RIGHT        14
-#define VEHICLE_PIN_LED_REAR_LEFT         23
-
-// GPIO32 is shared between Buzzer (Main JP3 2-3 + Sens JP5 1-2) and middle line sensor; set 0 to read LINE_MIDDLE instead.
-#define VEHICLE_PIN_BUZZER                32
-#define VEHICLE_BUZZER_ENABLED            1
 
 // Motor PWM & safety cutoffs: 120 ms host watchdog + 250 ms robot watchdog = 370 ms worst-case stop (<= 400 ms budget).
 #define VEHICLE_PWM_FREQUENCY_HZ          2000
 #define VEHICLE_PWM_RESOLUTION_BITS       10
+#define VEHICLE_PWM_MAX_DUTY              1023
 #define VEHICLE_MIN_PWM_LEFT              28
 #define VEHICLE_MIN_PWM_RIGHT             28
 #define VEHICLE_MAX_SAFE_PWM              60

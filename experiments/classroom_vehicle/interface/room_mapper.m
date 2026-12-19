@@ -19,10 +19,10 @@ function summaryOut = room_mapper(endpoint)
     yVec   = BOUNDS_M(3):RES_M:BOUNDS_M(4);
     logOdds = zeros(numel(yVec), numel(xVec));
 
-    st = struct('Running', true, 'Mode', 1, 'Aux', 0, 'Speed', 45, ...
-        'CmdL', 0, 'CmdR', 0, 'Magic', 1, 'KeyDriving', false, 'Keys', struct(), ...
+    st = struct('Running', true, 'Mode', 1, 'Speed', 45, ...
+        'CmdL', 0, 'CmdR', 0, 'Reset', 0, 'KeyDriving', false, 'Keys', struct(), ...
         'PrevTheta', 0.0, 'PrevTickT', tic, 'RunT0', tic, 'PoseTrail', zeros(0, 2), ...
-        'Hits', zeros(0, 2), 'LogRows', zeros(0, 15), 'ObstCnt', 0, 'WdCnt', 0, ...
+        'Hits', zeros(0, 2), 'LogRows', zeros(0, 14), 'ObstCnt', 0, 'WdCnt', 0, ...
         'PrevFsm', 1, 'ErrCnt', 0, 'Saved', false);
     busy = false;
 
@@ -55,42 +55,38 @@ function summaryOut = room_mapper(endpoint)
     pCtrl = uipanel(fig, 'Title', 'FSM, Telemetry & Export', 'Units', 'normalized', ...
         'Position', [0.65 0.03 0.34 0.94], 'BackgroundColor', pnl, 'ForegroundColor', [0 0.95 0.55], 'FontWeight', 'bold');
 
-    lblLink   = txt(pCtrl, [0.04 0.92  0.92 0.045], 'Link: --', [1 0.9 0.3], 'bold');
-    lblState  = txt(pCtrl, [0.04 0.865 0.92 0.045], 'FSM [1]: IDLE_SAFE', [0.65 0.85 1], 'bold');
-    lblPose   = txt(pCtrl, [0.04 0.81  0.92 0.045], 'Pose: (0, 0 cm, 0 deg)', [1 1 1], 'bold');
-    lblSensor = txt(pCtrl, [0.04 0.755 0.92 0.045], 'US: -- mm | Enc: 0/0', [0.5 0.95 0.6], 'normal');
-    lblStats  = txt(pCtrl, [0.04 0.70  0.92 0.045], 'Hits: 0 | Obst: 0 | WD: 0', [0.75 0.85 1], 'normal');
+    lblLink   = txt(pCtrl, [0.04 0.915 0.92 0.045], 'Link: --', [1 0.9 0.3], 'bold');
+    lblState  = txt(pCtrl, [0.04 0.860 0.92 0.045], 'FSM [1]: IDLE_SAFE', [0.65 0.85 1], 'bold');
+    lblPose   = txt(pCtrl, [0.04 0.805 0.92 0.045], 'Pose: (0, 0 cm, 0 deg)', [1 1 1], 'bold');
+    lblSensor = txt(pCtrl, [0.04 0.750 0.92 0.045], 'US: -- mm | Enc: 0/0', [0.5 0.95 0.6], 'normal');
+    lblStats  = txt(pCtrl, [0.04 0.695 0.92 0.045], 'Hits: 0 | Obst: 0 | WD: 0', [0.75 0.85 1], 'normal');
 
-    lblSpd = txt(pCtrl, [0.04 0.64 0.38 0.04], sprintf('Speed: %d%%', st.Speed), [1 0.9 0.3], 'bold');
-    uicontrol(pCtrl, 'Style', 'slider', 'Units', 'normalized', 'Position', [0.44 0.645 0.52 0.032], ...
+    lblSpd = txt(pCtrl, [0.04 0.625 0.38 0.04], sprintf('Speed: %d%%', st.Speed), [1 0.9 0.3], 'bold');
+    uicontrol(pCtrl, 'Style', 'slider', 'Units', 'normalized', 'Position', [0.44 0.630 0.52 0.032], ...
         'Min', 15, 'Max', 100, 'Value', st.Speed, 'Callback', @(s,~) setSpd(round(get(s, 'Value'))));
 
-    btn(pCtrl, [0.04 0.555 0.29 0.06], 'Front White', [0.22 0.26 0.32], @() togAux(1));
-    btn(pCtrl, [0.35 0.555 0.29 0.06], 'Rear Red',    [0.45 0.16 0.18], @() togAux(2));
-    btn(pCtrl, [0.66 0.555 0.30 0.06], 'Buzzer Test', [0.42 0.34 0.14], @() togAux(4));
+    btn(pCtrl, [0.35 0.515 0.30 0.08], 'FWD (W)',   [0.16 0.55 0.35], @() drv(1, 1));
+    btn(pCtrl, [0.04 0.425 0.29 0.08], 'LEFT (A)',  [0.20 0.40 0.75], @() drv(-1, 1));
+    btn(pCtrl, [0.35 0.425 0.30 0.08], 'STOP',      [0.30 0.30 0.35], @() drv(0, 0));
+    btn(pCtrl, [0.67 0.425 0.29 0.08], 'RIGHT (D)', [0.20 0.40 0.75], @() drv(1, -1));
+    btn(pCtrl, [0.35 0.335 0.30 0.08], 'REV (S)',   [0.60 0.30 0.20], @() drv(-1, -1));
 
-    btn(pCtrl, [0.35 0.465 0.30 0.075], 'FWD (W)',   [0.16 0.55 0.35], @() drv(1, 1));
-    btn(pCtrl, [0.04 0.38  0.29 0.075], 'LEFT (A)',  [0.20 0.40 0.75], @() drv(-1, 1));
-    btn(pCtrl, [0.35 0.38  0.30 0.075], 'STOP',      [0.30 0.30 0.35], @() drv(0, 0));
-    btn(pCtrl, [0.67 0.38  0.29 0.075], 'RIGHT (D)', [0.20 0.40 0.75], @() drv(1, -1));
-    btn(pCtrl, [0.35 0.295 0.30 0.075], 'REV (S)',   [0.60 0.30 0.20], @() drv(-1, -1));
+    btn(pCtrl, [0.04 0.25 0.44 0.065], 'ARM MANUAL (M)', [0.14 0.52 0.42], @() setMode(2));
+    btn(pCtrl, [0.52 0.25 0.44 0.065], 'RADAR SCAN (C)', [0.18 0.45 0.65], @() togScan());
 
-    btn(pCtrl, [0.04 0.22 0.44 0.06], 'ARM MANUAL (M)', [0.14 0.52 0.42], @() setMode(2));
-    btn(pCtrl, [0.52 0.22 0.44 0.06], 'RADAR SCAN (C)', [0.18 0.45 0.65], @() togScan());
+    txt(pCtrl, [0.04 0.185 0.32 0.035], 'GT (cm,cm,deg):', [0.85 0.9 1], 'normal');
+    edGtX  = editBox(pCtrl, [0.37 0.185 0.18 0.038], '0');
+    edGtY  = editBox(pCtrl, [0.57 0.185 0.18 0.038], '0');
+    edGtTh = editBox(pCtrl, [0.77 0.185 0.19 0.038], '0');
 
-    txt(pCtrl, [0.04 0.165 0.32 0.035], 'GT (cm,cm,deg):', [0.85 0.9 1], 'normal');
-    edGtX  = editBox(pCtrl, [0.37 0.165 0.18 0.038], '0');
-    edGtY  = editBox(pCtrl, [0.57 0.165 0.18 0.038], '0');
-    edGtTh = editBox(pCtrl, [0.77 0.165 0.19 0.038], '0');
-
-    btn(pCtrl, [0.04 0.095 0.44 0.055], 'RESET MAP (R)',     [0.25 0.30 0.38], @() resetRun());
-    btn(pCtrl, [0.52 0.095 0.44 0.055], 'SAVE & REPORT (E)', [0.22 0.48 0.28], @() exportRun(true));
-    btn(pCtrl, [0.04 0.02  0.92 0.065], 'IDLE_SAFE / CLEAR FAULT (SPACE)', [0.80 0.12 0.16], @() setMode(1));
+    btn(pCtrl, [0.04 0.105 0.44 0.06], 'RESET MAP (R)',     [0.25 0.30 0.38], @() resetRun());
+    btn(pCtrl, [0.52 0.105 0.44 0.06], 'SAVE & REPORT (E)', [0.22 0.48 0.28], @() exportRun(true));
+    btn(pCtrl, [0.04 0.02  0.92 0.07], 'IDLE_SAFE / CLEAR FAULT (SPACE)', [0.80 0.12 0.16], @() setMode(1));
 
     drawnow;
     logger('normal', 'MAPPER', 'START', sprintf('%s ready in IDLE_SAFE', bus.label));
     logger('set_level', 'warning', 'error');
-    bus.write(regMap.command, vehicle_bus('pack', 15, 1, 0, 0, 0));
+    bus.send_command(1, 1, 0, 0);
     st.RunT0 = tic;
 
     timerHandle = timer('ExecutionMode', 'fixedSpacing', 'Period', 0.06, 'BusyMode', 'drop', 'TimerFcn', @(~,~) onTick());
@@ -106,16 +102,15 @@ function summaryOut = room_mapper(endpoint)
         busy = true;
         try
             updKeys();
-            if st.Magic ~= 15, st.Magic = 3 - st.Magic; end
-            w0 = vehicle_bus('pack', st.Magic, st.Mode, st.Aux, st.CmdL, st.CmdR);
-            if st.Magic == 15, st.Magic = 1; end
+            resetNow = st.Reset;
+            st.Reset = 0;
 
             t0 = tic;
-            bus.write(regMap.command, w0);
-            fw = bus.dump(regMap.telemetry, regMap.frameWords);
-            d = vehicle_bus('decode', fw(1:4));
-            rttUs = double(fw(5));
-            ageMs = double(fw(6));
+            bus.send_command(resetNow, st.Mode, st.CmdL, st.CmdR);
+            fw = bus.dump(regMap.telemetryBase, regMap.frameWords);
+            d = vehicle_bus('decode', fw(1:regMap.telemWords));
+            rttUs = double(fw(11));
+            ageMs = double(fw(12));
             loopMs = toc(t0) * 1000.0;
 
             dt = max(toc(st.PrevTickT), 0.02); st.PrevTickT = tic;
@@ -124,7 +119,7 @@ function summaryOut = room_mapper(endpoint)
 
             if d.fsm == 4 && st.PrevFsm ~= 4
                 st.ObstCnt = st.ObstCnt + 1;
-                logger('warning', 'MAPPER', 'OBSTACLE_STOP', sprintf('d=%d mm -> PWM=0 + Buzzer', d.us_mm));
+                logger('warning', 'MAPPER', 'OBSTACLE_STOP', sprintf('d=%d mm -> PWM=0', d.us_mm));
             elseif d.fsm == 5 && st.PrevFsm ~= 5
                 st.WdCnt = st.WdCnt + 1;
                 logger('error', 'MAPPER', 'WATCHDOG_FAULT', sprintf('Age=%d ms -> PWM=0', ageMs));
@@ -153,7 +148,7 @@ function summaryOut = room_mapper(endpoint)
 
             st.PoseTrail(end + 1, :) = [xM, yM];
             st.LogRows(end + 1, :) = [toc(st.RunT0), xM * 100, yM * 100, rad2deg(th), d.encL, d.encR, ...
-                d.us_mm, d.fsm, st.CmdL, st.CmdR, d.vel_mms, loopMs, rttUs / 1000.0, ageMs, d.buzzerOn];
+                d.us_mm, d.fsm, st.CmdL, st.CmdR, d.vel_mms, loopMs, rttUs / 1000.0, ageMs];
 
             set(hGrid, 'CData', 1.0 - (1.0 ./ (1.0 + exp(logOdds))));
             set(hTrail, 'XData', st.PoseTrail(:, 1), 'YData', st.PoseTrail(:, 2));
@@ -166,7 +161,7 @@ function summaryOut = room_mapper(endpoint)
             set(lblLink, 'String', sprintf('Loop: %.1f ms (Air %.1f ms) | Age: %d ms', loopMs, rttUs / 1000.0, ageMs));
             set(lblState, 'String', sprintf('FSM [%d]: %s | Cmd=(%d%%, %d%%)', d.fsm, fName, st.CmdL, st.CmdR), 'ForegroundColor', fCol);
             set(lblPose, 'String', sprintf('Pose: (%.1f, %.1f cm, %.1f deg) | %d mm/s', xM * 100, yM * 100, rad2deg(th), d.vel_mms));
-            set(lblSensor, 'String', sprintf('US: %d mm | Enc: %d/%d | T1/T2: %d/%d | BUZ: %d', d.us_mm, d.encL, d.encR, d.t1, d.t2, d.buzzerOn));
+            set(lblSensor, 'String', sprintf('US: %d mm | Enc: %d/%d | T1/T2: %d/%d', d.us_mm, d.encL, d.encR, d.t1, d.t2));
             set(lblStats, 'String', sprintf('Hits: %d | ObstStop: %d | WD: %d', size(st.Hits, 1), st.ObstCnt, st.WdCnt));
             st.ErrCnt = 0;
             drawnow limitrate;
@@ -182,7 +177,6 @@ function summaryOut = room_mapper(endpoint)
     function drv(l, r), st.KeyDriving = false; st.Mode = 2; st.CmdL = round(l * st.Speed); st.CmdR = round(r * st.Speed); end
     function togScan(), if st.Mode == 3, setMode(1); else, setMode(3); end; end
     function setMode(m), st.KeyDriving = false; st.Mode = m; if m ~= 2, st.CmdL = 0; st.CmdR = 0; end; end
-    function togAux(b), st.Aux = bitxor(st.Aux, b); end
 
     function onKeyDown(~, e)
         k = lower(char(e.Key));
@@ -214,8 +208,8 @@ function summaryOut = room_mapper(endpoint)
     function ok = kOn(k), fn = matlab.lang.makeValidName(['k_' k]); ok = isfield(st.Keys, fn) && st.Keys.(fn); end
 
     function resetRun()
-        st.Magic = 15; setMode(1); logOdds(:) = 0;
-        st.PoseTrail = zeros(0, 2); st.Hits = zeros(0, 2); st.LogRows = zeros(0, 15);
+        st.Reset = 1; setMode(1); logOdds(:) = 0;
+        st.PoseTrail = zeros(0, 2); st.Hits = zeros(0, 2); st.LogRows = zeros(0, 14);
         st.ObstCnt = 0; st.WdCnt = 0; st.RunT0 = tic; st.Saved = false;
         set(hHits, 'XData', NaN, 'YData', NaN); set(hTrail, 'XData', NaN, 'YData', NaN);
     end
@@ -223,7 +217,7 @@ function summaryOut = room_mapper(endpoint)
     function exportRun(showFig)
         if isempty(st.LogRows), return; end
         setMode(1);
-        try bus.write(regMap.command, vehicle_bus('pack', 1, 1, st.Aux, 0, 0)); catch, end
+        try bus.send_command(0, 1, 0, 0); catch, end
         gt = [str2double(get(edGtX, 'String')), str2double(get(edGtY, 'String')), str2double(get(edGtTh, 'String'))];
         if any(isnan(gt)), gt = [0 0 0]; end
         s = run_report('compute', st.LogRows, st.PoseTrail, st.Hits, xVec, yVec, logOdds, gt, st.ObstCnt, st.WdCnt);

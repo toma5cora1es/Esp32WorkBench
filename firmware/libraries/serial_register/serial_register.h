@@ -1,12 +1,12 @@
 #pragma once
-// 32-bit ASCII UART register server (STATUS, R <HEX>, W <HEX> <HEX>, D <HEX> <N>)
-// plus shared 8-word RTC slow-memory mailbox at 0x50001800..0x5000181C.
+// 32-bit ASCII UART register server (STATUS, R <HEX>, W <HEX> <HEX>..., D <HEX> <N>)
+// plus shared 32-word RTC slow-memory mailbox at 0x50001800..0x5000187C.
 #include <Arduino.h>
 #include <stdint.h>
 #include "esp_log.h"
 
 static const uint32_t MAILBOX_BASE_ADDRESS = 0x50001800UL;
-static const uint32_t MAILBOX_WORD_COUNT   = 8UL;
+static const uint32_t MAILBOX_WORD_COUNT   = 32UL;
 
 static char _serial_rx_buffer[128];
 static size_t _serial_rx_length = 0;
@@ -22,9 +22,12 @@ static inline void _serial_reg_write32(uint32_t address, uint32_t value) {
     *(volatile uint32_t*)(uintptr_t)address = value;
 }
 
-// Mask with 0x07 so out-of-range callers stay inside the 8-word RTC mailbox.
+// Keep out-of-range indices inside the RTC mailbox window.
 inline volatile uint32_t* mailbox_pointer(uint8_t wordIndex = 0) {
-    return (volatile uint32_t*)(uintptr_t)(MAILBOX_BASE_ADDRESS + ((uint32_t)(wordIndex & 0x07u) * 4UL));
+    if (wordIndex >= MAILBOX_WORD_COUNT) {
+        wordIndex = 0;
+    }
+    return (volatile uint32_t*)(uintptr_t)(MAILBOX_BASE_ADDRESS + ((uint32_t)wordIndex * 4UL));
 }
 
 // Timestamp of the last 'W' command; watchdogs use this to detect stale host links.
@@ -66,13 +69,33 @@ inline void _serial_execute_command(char* line) {
     }
 
     if ((line[0] == 'W' || line[0] == 'w') && line[1] == ' ') {
-        char* endPointer = nullptr;
-        uint32_t address = (uint32_t)strtoul(line + 2, &endPointer, 16);
-        uint32_t value = (uint32_t)strtoul(endPointer, nullptr, 16);
-        _serial_reg_write32(address, value);
+        char* cursor = nullptr;
+        uint32_t address = (uint32_t)strtoul(line + 2, &cursor, 16);
+        int written = 0;
+        // Write 1..16 consecutive 32-bit words atomically in a single line command.
+        while (cursor != nullptr && written < 16) {
+            while (*cursor == ' ' || *cursor == '\t') {
+                cursor++;
+            }
+            if (*cursor == '\0') {
+                break;
+            }
+            char* nextCursor = nullptr;
+            uint32_t value = (uint32_t)strtoul(cursor, &nextCursor, 16);
+            if (nextCursor == cursor) {
+                break;
+            }
+            _serial_reg_write32(address + (uint32_t)(written * 4), value);
+            cursor = nextCursor;
+            written++;
+        }
         _serial_last_write_ms = millis();
-        // Read back the actual register so MATLAB sees write-only/RO bit masks.
-        Serial.printf("%08X\n", (unsigned int)_serial_reg_read32(address));
+        // Read back the written registers so MATLAB sees the actual stored values.
+        for (int i = 0; i < written; i++) {
+            if (i > 0) Serial.print(' ');
+            Serial.printf("%08X", (unsigned int)_serial_reg_read32(address + (uint32_t)(i * 4)));
+        }
+        Serial.print('\n');
         return;
     }
 
