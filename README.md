@@ -1,58 +1,40 @@
-# Esp32_Workbench
+# Green-AGV MATLAB `arduino()` Controller
 
-MATLAB and ESP32-WROOM-32 tooling for compiling and flashing Arduino sketches via `arduino-cli` and reading/writing 32-bit memory-mapped registers over USB serial and ESP-NOW.
+Standalone MATLAB controller for the CUAS **Green-AGV Rev 5.2a** robot using the official **MATLAB Support Package for Arduino Hardware (`arduino()`)**.
 
-The generic workbench tooling (`core/`, `firmware/`) is kept separate from board- or project-specific code under `experiments/`.
+Everything lives in a single class, [GreenAgv.m](GreenAgv.m) — no custom C++ firmware, no CLI wrapper, and no external workbench dependencies.
 
-## Repository Layout
+## 1. One-Time ESP32 Setup (`arduinosetup`)
 
-```text
-Esp32_Workbench/
-├── initialize_workbench.m       # Adds core/ to the MATLAB path and configures logging
-├── core/                        # Generic MATLAB modules (command_line, builder, serial_link, registers, ...)
-│   └── README.md
-├── firmware/                    # Reusable ESP32 C++ transport headers and starter sketches
-│   ├── README.md
-│   ├── libraries/               # serial_register, esp_now_link
-│   └── templates/               # blink.ino, serial_register_node.ino
-└── experiments/                 # Self-contained hardware setups built on top of core/
-    └── classroom_vehicle/       # Green-AGV Rev 5.2a 2D room mapper (ESP-NOW + USB Master)
-```
+1. Connect the Green-AGV ESP32 via Micro-USB.
+2. Run `arduinosetup` in the MATLAB Command Window.
+3. Choose **USB**, board **`ESP32-WROOM-DevKitV1`**, and your COM port (e.g. `COM16`).
+4. Check **`Ultrasonic`** under server libraries (leave `Motor Carrier` and `Adafruit/MotorShieldV2` unchecked).
+5. Click **Program** and wait for `Success!`.
 
-## Prerequisites
+## 2. Hardware Pinout & Jumpers (Rev 5.2a)
 
-- MATLAB with `serialport` support (no MathWorks Arduino Support Package needed on this branch).
-- `arduino-cli` on `PATH` (or installed under `C:\Program Files\Arduino CLI\`) with the Espressif `esp32:esp32` Core 3.x package.
+| Subsystem | Pin | Jumper | Notes |
+|---|---|---|---|
+| Motor Left (`TC78H611` A) | `'D4'` (fwd), `'D2'` (rev) | Direct | PWM clamped `<= 0.60`; 18650 switch ON |
+| Motor Right (`TC78H611` B) | `'D12'` (fwd), `'D13'` (rev) | Direct | `'D12'` forced LOW immediately; opposing leg zeroed before reversing |
+| Encoders L / R (`ITR9608`) | `'D19'` (L), `'D18'` (R) | Direct (`74HC14D`) | 40 edges/rev, polled via `readDigitalPin` |
+| HC-SR04 Ultrasonic | `'D26'` (TRIG), `'D27'` (ECHO) | Sensorboard `JP2=1-2`, `JP1=1-2` | `< 500 mm` forward auto-brake (3-sample median) |
+| Buttons `T1` / `T2` | `'D5'` (`T1`), `'D15'` (`T2`) | Mainboard `JP5=1-2` | `T2` triggers immediate E-Stop in drive loops |
+| Floor Sensors (optional) | `'D34'` (L), `'D32'` (M), `'D35'` (R) | Mainboard `JP1/2/3=1-2` | On-demand via `agv.readFloor()` |
 
-## Quick Start
-
-Initialize the workbench, scan serial ports, and flash/control the Green-AGV:
+## 3. Usage (MATLAB)
 
 ```matlab
-initialize_workbench;
+agv = GreenAgv('COM16');        % or GreenAgv() to auto-detect, or GreenAgv(existingArduino)
+agv.status();                   % live Pose, Encoders, Ultrasonic mm, T1/T2
 
-command_line('scan');
-command_line('flash', 'experiments/classroom_vehicle/firmware/master_bridge.ino', 'COM8');
-command_line('flash', 'experiments/classroom_vehicle/firmware/robot_node.ino',    'COM16');
+agv.resetPose();
+agv.drive(45, 45, 1.5);         % 45% L/R for 1.5 s (obstacle stop + T2 E-Stop)
+agv.driveDistance(40, 45);      % +40 cm straight
+agv.turnAngle(90, 40);          % +90 deg CCW
 
-addpath('experiments/classroom_vehicle/interface');
-vehicle_bench_test('all', 'COM8');
-room_mapper('COM8');
+[l, m, r] = agv.readFloor();    % optional floor sensors
+agv.stop();
+agv.disconnect();
 ```
-
-## Register Protocol
-
-Nodes using `serial_register.h` expose a unified line-oriented 32-bit ASCII protocol (`\n` terminated):
-
-| Command | Action on ESP32 | Response |
-|---|---|---|
-| `STATUS` | Handshake and node tag | `ESP32_READY <tag>` |
-| `R <HEX32>` | 32-bit volatile read | `<8-char HEX>` |
-| `W <HEX32> <HEX32>...` | Atomic 32-bit volatile write (1..16 words) + read-back | `<HEX0> [HEX1 ...]` |
-| `D <HEX32> <N>` | Read `N` consecutive 32-bit words (`1..64`) | `<HEX0> <HEX1> ...` |
-
-## Documentation
-
-- [core/README.md](core/README.md) — MATLAB modules (`command_line`, `builder`, `configuration`, `logger`, `paths`, `registers`, `serial_link`).
-- [firmware/README.md](firmware/README.md) — Header-only C++ libraries (`serial_register`, `esp_now_link`) and starter sketches.
-- [experiments/classroom_vehicle/README.md](experiments/classroom_vehicle/README.md) — Green-AGV Rev 5.2a firmware, pinout, jumpers, mailbox map, and MATLAB UI.
