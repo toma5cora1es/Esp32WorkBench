@@ -5,7 +5,6 @@
             "includePath": [
                 "${workspaceFolder}/firmware/libraries/**",
                 "${workspaceFolder}/experiments/classroom_vehicle/firmware",
-                "${workspaceFolder}/experiments/digital_twin/firmware",
                 "${env:LOCALAPPDATA}/Arduino15/packages/esp32/hardware/esp32/**",
                 "${env:LOCALAPPDATA}/Arduino15/packages/esp32/tools/esp32-libs/**",
                 "${env:LOCALAPPDATA}/Arduino15/packages/esp32/tools/esp-x32/**"
@@ -25,7 +24,6 @@
             "includePath": [
                 "${workspaceFolder}/firmware/libraries/**",
                 "${workspaceFolder}/experiments/classroom_vehicle/firmware",
-                "${workspaceFolder}/experiments/digital_twin/firmware",
                 "${env:HOME}/.arduino15/packages/esp32/hardware/esp32/**",
                 "${env:HOME}/.arduino15/packages/esp32/tools/esp32-libs/**",
                 "${env:HOME}/.arduino15/packages/esp32/tools/esp-x32/**"

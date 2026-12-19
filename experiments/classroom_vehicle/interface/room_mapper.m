@@ -1,5 +1,5 @@
 function summaryOut = room_mapper(endpoint)
-%ROOM_MAPPER Isolated 2D Room Mapper UI for Green-AGV ('COM8' Master Bridge or 'wifi'/IP).
+%ROOM_MAPPER Isolated 2D Room Mapper UI for Green-AGV ('COM8' Master Bridge or tethered USB).
 
     addpath(fileparts(mfilename('fullpath')));
     prev = findall(0, 'Type', 'figure', 'Tag', 'ROOM_MAPPER');

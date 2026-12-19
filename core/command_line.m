@@ -1,5 +1,5 @@
 function varargout = command_line(cmd, varargin)
-%COMMAND_LINE Thin generic CLI dispatcher over serial_link, registers, register_map, builder, and logger.
+%COMMAND_LINE Thin generic CLI dispatcher over serial_link, registers, builder, and logger.
 
     if nargin == 0 || strcmpi(strtrim(char(cmd)), 'help')
         print_help();
@@ -34,13 +34,8 @@ function varargout = command_line(cmd, varargin)
             out = query_status(port);
         case {'compile', 'flash', 'update'}
             out = builder(act, args{:});
-        case {'registers', 'register_map'}
-            if isempty(args), out = register_map('query', '');
-            elseif strcmpi(char(args{1}), 'compile'), out = register_map('compile');
-            else, out = register_map('query', args{1});
-            end
         case 'read'
-            [v, t] = registers('read', port, args{1}, arg_or(args, 2, []), nargout == 0);
+            [v, t] = registers('read', port, args{1}, arg_or(args, 2, []));
             if nargout > 0, varargout{1} = v; end
             if nargout > 1, varargout{2} = t; end
             return;
@@ -48,8 +43,6 @@ function varargout = command_line(cmd, varargin)
             out = registers('write', port, args{1}, args{2});
         case 'dump'
             out = registers('dump', port, args{1}, args{2}, nargout == 0);
-        case 'bits'
-            out = registers('bits', port, args{:});
         case 'command'
             if isempty(port), out = serial_link('command', args{1});
             else, out = serial_link('command', port, args{1});
@@ -89,7 +82,6 @@ function print_help()
         '  command_line compile(sketchPath, [''partitions'', scheme])\n' ...
         '  command_line flash(sketchPath, port, [''partitions'', scheme])\n' ...
         '  command_line update\n' ...
-        '  command_line registers [query | ''compile'']\n' ...
-        '  command_line read(reg,[n]) | write(reg,val) | dump(reg,n) | bits(reg,field,[val]) | command(str)\n' ...
+        '  command_line read(addr,[n]) | write(addr,val) | dump(addr,n) | command(str)\n' ...
         '  command_line(''on'', port, subcmd, ...) | command_line log [''all''|''off''|''warning''|''history'']\n\n']);
 end

@@ -11,13 +11,11 @@ Hardware pin definitions, PWM limits, watchdogs, and wheel kinematics live in [f
 - `firmware/vehicle_core.h` — 6-state FSM, encoder/ultrasonic ISRs, and midpoint odometry.
 - `firmware/master_bridge.ino` — PC USB-C bridge (`460800` baud serial <-> ESP-NOW channel 6, `120 ms` host watchdog).
 - `firmware/robot_node.ino` — On-board AGV node (ESP-NOW + serial, `250 ms` link watchdog).
-- `firmware/wifi_master.ino` — Single-board Wi-Fi SoftAP TCP (`:3333`) alternative.
 - `firmware/serial_master.ino` — Single-board tethered USB alternative.
-- `interface/vehicle_bus.m` — Plain 32-bit mailbox register map, pack/decode helpers, and Serial/Wi-Fi adapter.
+- `interface/vehicle_bus.m` — Plain 32-bit mailbox register map, pack/decode helpers, and USB Serial/ESP-NOW adapter.
 - `interface/room_mapper.m` — 2D log-odds occupancy grid UI (`150 x 150 cm` arena, `5 cm` cells).
 - `interface/run_report.m` — Pose error and latency statistics, `.mat`/`.csv` export, and summary plot.
 - `interface/vehicle_bench_test.m` — Hardware bench tests (`link`, `watchdog`, `ultrasonic`, `sonar_live`, `motors`, `straight`, `deadband`).
-- `interface/wifi_connection.m` / `interface/wifi_transport.m` — Windows `netsh` helper and TCP line transport for `wifi_master.ino`.
 
 ## Hardware Pinout & Jumpers (Rev 5.2a)
 

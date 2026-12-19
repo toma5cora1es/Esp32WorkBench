@@ -6,3 +6,4 @@ decks/
 build/
 experiments/*/logs/
 compile_commands.json
+.idea/

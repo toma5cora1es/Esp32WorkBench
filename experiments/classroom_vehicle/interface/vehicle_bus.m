@@ -1,5 +1,5 @@
 function varargout = vehicle_bus(action, varargin)
-%VEHICLE_BUS Plain 32-bit integer AGV mailbox contract and Serial/Wi-Fi transport (no bit-shifting).
+%VEHICLE_BUS Plain 32-bit integer AGV mailbox contract and USB Serial/ESP-NOW transport.
 
     switch lower(strtrim(char(action)))
         case 'registers'
@@ -50,47 +50,24 @@ function varargout = vehicle_bus(action, varargin)
     end
 end
 
-function bus = open_endpoint(ep)
+function bus = open_endpoint(port)
     regMap = vehicle_bus('registers');
-    s = strtrim(ep);
-    isWifi = strcmpi(s, 'wifi') || ~isempty(regexp(s, '^\d+\.\d+\.\d+\.\d+$', 'once'));
-    if isWifi
-        ip = '192.168.4.1'; port = 3333;
-        if strcmpi(s, 'wifi'), wifi_connection('join'); else, ip = s; end
-        wifi_transport('connect', ip, port);
-        cmdFn = @(c) wifi_transport('command', c);
-        bus = struct('isWifi', true, 'label', sprintf('%s:%d', ip, port), 'reg', regMap, ...
-            'read',         @(a) wifi_transport('read', a), ...
-            'write',        @(a, v) wifi_transport('write', a, v), ...
-            'dump',         @(a, n) wifi_transport('dump', a, n), ...
-            'command',      cmdFn, ...
-            'send_command', @(rst, mode, l, r) write_command_words(cmdFn, regMap.commandBase, rst, mode, l, r), ...
-            'close',        @() close_wifi(regMap.commandBase));
-    else
-        p = upper(s);
-        serial_link('connect', p, 460800);
-        cmdFn = @(c) serial_link('command', p, c);
-        bus = struct('isWifi', false, 'label', p, 'reg', regMap, ...
-            'read',         @(a) registers('read', p, a), ...
-            'write',        @(a, v) registers('write', p, a, v), ...
-            'dump',         @(a, n) registers('dump', p, a, n), ...
-            'command',      cmdFn, ...
-            'send_command', @(rst, mode, l, r) write_command_words(cmdFn, regMap.commandBase, rst, mode, l, r), ...
-            'close',        @() close_serial(p, regMap.commandBase));
-    end
+    p = upper(strtrim(port));
+    serial_link('connect', p, 460800);
+    cmdFn = @(c) serial_link('command', p, c);
+    bus = struct('label', p, 'reg', regMap, ...
+        'read',         @(a) registers('read', p, a), ...
+        'write',        @(a, v) registers('write', p, a, v), ...
+        'dump',         @(a, n) registers('dump', p, a, n), ...
+        'command',      cmdFn, ...
+        'send_command', @(rst, mode, l, r) write_command_words(cmdFn, regMap.commandBase, rst, mode, l, r), ...
+        'close',        @() close_serial(p, regMap.commandBase));
 end
 
 function write_command_words(cmdFn, baseAddr, resetFlag, mode, leftCmd, rightCmd)
     words = typecast(vehicle_bus('pack', resetFlag, mode, leftCmd, rightCmd), 'uint32');
     cmdLine = sprintf('W %08X %08X %08X %08X %08X', baseAddr, words(1), words(2), words(3), words(4));
     cmdFn(cmdLine);
-end
-
-function close_wifi(cmdBase)
-    if wifi_transport('state').Connected
-        try write_command_words(@(c) wifi_transport('command', c), cmdBase, 0, 1, 0, 0); catch, end
-        wifi_transport('disconnect');
-    end
 end
 
 function close_serial(p, cmdBase)
